@@ -10,6 +10,8 @@ I made unhop to organize that backlog, keep me focused on a couple games at a ti
 
 It also has a journal, upcoming releases and stats.
 
+![The journal, backlog and stats pages side by side](docs/screens.png)
+
 ## Install
 
 You need Windows and Steam. Run the `Unhop-Setup` exe from [Releases](https://github.com/kcetskcaz/unhop/releases). It isn't signed, so Windows might warn you.
