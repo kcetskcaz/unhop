@@ -1,6 +1,4 @@
-<img src="docs/logo.svg" width="96" alt="The unhop logo, a ball landing in a U">
-
-# unhop
+# <img src="docs/logo.svg" width="36" alt="" align="absmiddle"> unhop
 
 I kept hopping between games, then forgetting the story and starting over. It burned me out, and I never felt like I was making a dent in my backlog.
 
