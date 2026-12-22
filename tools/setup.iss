@@ -46,6 +46,8 @@ Filename: "{app}\Unhop.exe"; Description: "Open Unhop"; Flags: nowait postinstal
 ConfirmUninstall=Remove %1 from this PC? It will close if it's open. Your notes and settings stay in %%APPDATA%%\Unhop.
 
 [Code]
+var Folder: String; // known once setup is about to start copying
+
 // A copy made with npm run build is updated where it is, so there's never a second one.
 function Home(Param: String): String;
 begin
@@ -74,9 +76,18 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
+  Folder := ExpandConstant('{app}');
   if not IsOpen then exit;
   if (SuppressibleMsgBox('Unhop is open and has to close before setup can continue. If you''re writing a note, save it first.', mbInformation, MB_OKCANCEL, IDOK) <> IDOK) or not CloseUnhop then
     Result := 'Unhop is still open. Right-click it in the tray, choose Quit, then try again.';
+end;
+
+// When Unhop updates itself (lib/update.js) it adds /REOPEN=yes. It opens again even if the update failed, so you're never left without it.
+procedure DeinitializeSetup;
+var Code: Integer;
+begin
+  if (Folder <> '') and (ExpandConstant('{param:REOPEN|no}') = 'yes') and FileExists(Folder + '\Unhop.exe') and not IsOpen then
+    Exec(Folder + '\Unhop.exe', '', Folder, SW_SHOWNORMAL, ewNoWait, Code);
 end;
 
 procedure CurUninstallStepChanged(Step: TUninstallStep);
