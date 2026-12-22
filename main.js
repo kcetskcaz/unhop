@@ -1,6 +1,7 @@
 const { app, BrowserWindow, Tray, Menu, Notification, nativeImage, ipcMain, protocol, net, screen, shell, safeStorage, dialog } = require('electron');
 const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url');
 const steam = require('./lib/steam'), { fresh, tick, importHistory, addDemos, reconcile, isSlot } = require('./lib/sessions'), store = require('./lib/store'), lengths = require('./lib/lengths'), milestones = require('./lib/milestones'), week = require('./ui/week'), backups = require('./lib/backup');
+const { version } = require('./package.json'); // the only place the version number is kept; build.js copies it into the built app
 
 if (process.env.UNHOP_DATA) app.setPath('userData', process.env.UNHOP_DATA); // separate data for testing
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -73,7 +74,7 @@ function save() {
 const TAGS = path.join(app.getPath('userData'), 'tags.json');
 let tags = { at: 0, names: {} }; try { tags = { ...tags, ...JSON.parse(fs.readFileSync(TAGS, 'utf8')) }; } catch { /* none yet */ }
 async function refreshTags() { if (Date.now() - tags.at < 30 * 864e5) return; try { tags = { at: Date.now(), names: await store.tags() }; fs.writeFileSync(TAGS, JSON.stringify(tags)); push(); } catch { /* offline; try again next time */ } }
-const view = () => ({ story, earned, tags: tags.names, times: L.times, igdb: fs.existsSync(KEYS), S, games, family, syncedAt, problem, login: app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin });
+const view = () => ({ story, earned, tags: tags.names, times: L.times, igdb: fs.existsSync(KEYS), S, games, family, syncedAt, problem, login: app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin, version, home: app.getPath('userData') });
 const push = extra => { if (win && !win.isDestroyed()) win.webContents.send('state', { ...view(), ...extra }); if (panel?.isVisible()) panel.webContents.send('state'); };
 const changed = extra => { S.rev++; save(); push(extra); };
 const name = id => [...games, ...(S.own || [])].find(g => g.id === id)?.t || 'this game';
