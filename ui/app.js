@@ -259,6 +259,19 @@ function backupBox() {
   return `<div id="backups"><h4>Backups</h4><p>${!d ? 'Your notes and sessions are only saved on this PC. Pick a folder, like OneDrive, and Unhop will back them up there and keep the last 30 days.' : `Backing up to ${esc(d)} after every change. Unhop keeps the last 30 days. ${S.backupErr ? '' : t ? `Last saved ${onDay(+t)} at ${clockTime(+t)}.` : ''}`}</p>${d && S.backupErr ? `<p class="check">The last backup didn’t work. ${esc(S.backupErr)}</p>` : ''}</div><div class="row">${d ? '<button class="btn" data-a="backupnow">Back up now</button><button class="btn text" data-a="backupdir">Change folder</button><button class="btn text" data-a="backupoff">Stop backing up</button>' : '<button class="btn" data-a="backupdir">Choose a folder</button>'}<button class="btn text" data-a="restore">Restore a backup</button></div>`;
 }
 
+/* ---- updates ---- */
+function updateBox() {
+  const u = info.update, v = esc(u.version || ''), B = (a, t, x = '') => `<button class="btn ${x}" data-a="${a}">${t}</button>`, notes = B('upnotes', 'See what’s new', 'text');
+  const [say, b] = { checking: ['Checking for updates…', ''], getting: [`Downloading version ${v}, ${u.part}% done.`, notes], installing: ['Unhop will close, update and open again.', ''], latest: ['You have the latest version.', B('upcheck', 'Check again')], none: ['No published versions were found on GitHub.', B('upcheck', 'Check again')], failed: [esc(u.say || ''), B('upcheck', 'Try again')],
+    ready: [`Version ${v} is ready to install. ${S.live ? 'Close your game first, because Unhop has to restart.' : 'Unhop will close for a moment and open again.'}`, `<button class="btn go" data-a="upnow" ${S.live ? 'disabled' : ''}>Update and restart</button>` + notes] }[u.state] || ['', B('upcheck', 'Check for updates')];
+  return `${say ? `<p class="${['ready', 'failed'].includes(u.state) ? 'check' : ''}">${say}</p>` : ''}${b ? `<div class="row">${b}</div>` : ''}`;
+}
+let boxed = ''; // redrawn only when it changes, so a button keeps its focus
+function showUpdate() {
+  const on = info.update.state === 'ready', g = $('.gear'), b = $('#update'), h = b && updateBox(); g.classList.toggle('dot', on); g.setAttribute('aria-label', on ? 'Settings, update ready' : 'Settings');
+  if (b && (h !== boxed || !b.innerHTML)) { const f = b.contains(document.activeElement) && document.activeElement.dataset.a; b.innerHTML = boxed = h; if (f) (b.querySelector(`[data-a=${f}]`) || b.querySelector('button') || b).focus(); }
+}
+
 /* ---- the Sunday check-in ---- */
 const dueWeek = () => S.settings.week ? recapWeek(Date.now()) : 0;
 const most = by => Object.keys(by).map(Number).sort((a, b) => by[b] - by[a]); // most-played first
@@ -581,6 +594,7 @@ const A = {
   async find() { const h = $('#hits'); h.textContent = 'Searching…'; try { const r = await unhop.search($('#r-t').value); h.innerHTML = r.map(x => `<button type="button" data-a="hit" data-id="${x.app}">${esc(x.t)}</button>`).join('') || '<p class="mute">Steam has no match. You can still add it by hand.</p>'; } catch { h.innerHTML = '<p class="mute">Couldn’t reach Steam’s store. Check your connection, or add the game by hand.</p>'; } },
   async hit(id) { const h = $('#hits'); h.textContent = 'Getting the date…'; try { const d = await unhop.details(num(id)); if (!d) throw 0; const f = h.closest('form'); Object.assign(f.dataset, { app: d.app, img: d.img, says: d.says, hit: d.t }); $('#r-t').value = d.t; $('#r-d').value = d.date; $('#r-s').textContent = d.soon ? (d.date ? 'From Steam. Unhop checks daily in case it moves.' : `Steam says “${d.says || 'coming soon'}”. Unhop checks daily for a date.`) : `This one is already out (${d.says}).`; h.textContent = ''; } catch { h.innerHTML = '<p class="mute">Steam didn’t give details for that one. You can fill in the date by hand.</p>'; } },
   delrel(id) { change('Stopped tracking', () => { S.rel = S.rel.filter(r => r.id !== num(id)); }); },
+  upcheck: () => unhop.updateCheck(), upnow: () => unhop.updateNow(), upnotes: () => unhop.updateNotes(),
   async sync() { $('.sync').classList.add('busy'); $('#synced').textContent = 'Syncing…'; await new Promise(r => setTimeout(r, 300)); take(await unhop.sync()); $('.sync').classList.remove('busy'); draw(); if (!info.problem) toast(`Found ${inSteam()} games`); },
   // Everything saves as you change it, so there's no Done button. The groups sit in two columns when there's room.
   settings() {
@@ -592,7 +606,7 @@ const A = {
       + sw('s-week', 'Sunday check-in', 'A look back at your week, from Sunday evening through Monday.', s.week);
     const library = (fam === 0 ? '' : sw('s-family', 'Include family library games', fam === null ? 'Unhop can’t tell which games are your family’s right now, so all of them are included.' : `${fam} ${fam === 1 ? 'game belongs' : 'games belong'} only to others in your Steam family. When this is off, you’ll still see any you’ve played or picked.`, fam === null || s.family, { off: fam === null }))
       + `<div class="item"><div><h4>Completion times</h4><p>${info.igdb ? `Connected to IGDB. Times found for ${games.filter(g => !g.own && kind(g.id)).length} of ${inSteam()} games.` : 'Connect IGDB to fill in how long each game takes.'}</p></div><div class="row">${info.igdb ? '<button class="btn" data-a="unigdb">Disconnect IGDB</button>' : '<button class="btn" data-a="igdb">Connect IGDB</button>'}</div></div>`;
-    ask(`<div class="sheet prefs"><h2 id="dt">Settings</h2><div>${group('Notes and reminders', notes)}${group('Library', library)}</div><div>${group('Startup and backups', sw('s-login', 'Start with Windows', 'Sits in the tray and logs games as you play.', info.login) + `<div class="item">${backupBox()}</div>`)}${group('Keyboard shortcuts', '<dl class="keys"><dt><kbd>1</kbd> to <kbd>5</kbd></dt><dd>Switch tabs</dd><dt><kbd>N</kbd></dt><dd>Write a note for the game you’re playing, or your main game</dd></dl>')}${group('About', `<div class="item" id="about"><div><h4>Version ${esc(info.version)}</h4><p>Your notes and sessions are saved in ${esc(info.home)}</p></div></div>`)}</div></div>`);
+    ask(`<div class="sheet prefs"><h2 id="dt">Settings</h2><div>${group('Notes and reminders', notes)}${group('Library', library)}</div><div>${group('Startup and backups', sw('s-login', 'Start with Windows', 'Sits in the tray and logs games as you play.', info.login) + `<div class="item">${backupBox()}</div>`)}${group('Keyboard shortcuts', '<dl class="keys"><dt><kbd>1</kbd> to <kbd>5</kbd></dt><dd>Switch tabs</dd><dt><kbd>N</kbd></dt><dd>Write a note for the game you’re playing, or your main game</dd></dl>')}${group('About', `<div class="item" id="about"><div><h4>Version ${esc(info.version)}</h4><p>Your notes and sessions are saved in ${esc(info.home)}</p></div>${info.update.can ? '<div id="update" role="status" tabindex="-1"></div>' : ''}</div>` + (info.update.can ? sw('s-updates', 'Get updates automatically', 'Unhop looks for new versions on GitHub and downloads them. You choose when to install.', s.updates) : ''))}</div></div>`); showUpdate();
   }
 };
 $('#dlg').addEventListener('cancel', stash); addEventListener('pagehide', stash); // Esc, and Unhop itself closing
@@ -604,7 +618,7 @@ document.addEventListener('change', async e => {
   if (t.id === 'sort') { sort = t.value; $('#shelf').innerHTML = shelf(); }
   if (t.id === 's-login') info.login = (await unhop.login(t.checked)).login;
   if (t.id === 's-popup') $('#s-popupAll').disabled = !t.checked;
-  if (['s-popup', 's-popupAll', 's-remind', 's-week', 's-family'].includes(t.id)) { S.settings[t.id.slice(2)] = t.checked; take(await unhop.save(S)); if (t.id === 's-family') { shown = 120; draw(); A.settings(); $('#s-family').focus(); } }
+  if (['s-popup', 's-popupAll', 's-remind', 's-week', 's-family', 's-updates'].includes(t.id)) { S.settings[t.id.slice(2)] = t.checked; take(await unhop.save(S)); if (t.id === 's-family') { shown = 120; draw(); A.settings(); $('#s-family').focus(); } }
 });
 document.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target, v = i => $(i)?.value.trim() ?? '', k = f.dataset.mode, id = num(f.dataset.id), g = num(f.dataset.g);
@@ -647,7 +661,7 @@ document.addEventListener('keydown', e => {
 document.querySelector('.tabs').addEventListener('click', e => { if (e.target.closest('[aria-current]')) { e.preventDefault(); if (view === 'journal' && J.book) { J.book = 0; draw(); } scrollTo(0, 0); } }); // the tab you're on goes back to the top
 unhop.onState(v => {
   const rev = S?.rev; take(v); if (v.S.rev !== rev && Number($('#toast').dataset.rev || -1) !== v.S.rev) $('#toast').hidden = true; // Undo must not erase a session logged since
-  draw(); if (v.say) toast(v.say); if (v.ask) askFor(v.ask); if (v.open === 'week') whenFree(A.week); if (v.open === 'choose') A.choose('main'); if (v.open === 'note' && !($('#dlg').open && $('#dlg form[data-f=note]'))) S.live ? A.jot() : S.main || S.cozy ? A.note(S.main || S.cozy) : A.add();
+  draw(); showUpdate(); if (v.say) toast(v.say); if (v.open === 'update') whenFree(() => { A.settings(); $('#about').scrollIntoView({ block: 'center' }); }); if (v.ask) askFor(v.ask); if (v.open === 'week') whenFree(A.week); if (v.open === 'choose') A.choose('main'); if (v.open === 'note' && !($('#dlg').open && $('#dlg form[data-f=note]'))) S.live ? A.jot() : S.main || S.cozy ? A.note(S.main || S.cozy) : A.add();
 });
 // Your week waits until you've finished with a form that's open.
 const whenFree = fn => $('#dlg').open && $('#dlg form') ? setTimeout(() => whenFree(fn), 300) : fn();
@@ -659,5 +673,6 @@ function askFor(id) {
   noteForm(l, 'ask');
 }
 unhop.onLive(l => { if (S) { S.live = l; clock(); } });
+unhop.onUpdate(u => { if (S) { info.update = u; showUpdate(); } });
 unhop.onKept(t => { if (S) S.backupAt = t; });
-unhop.get().then(v => { take(v); draw(); });
+unhop.get().then(v => { take(v); draw(); showUpdate(); });

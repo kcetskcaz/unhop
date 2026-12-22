@@ -1,6 +1,6 @@
 const { app, BrowserWindow, Tray, Menu, Notification, nativeImage, ipcMain, protocol, net, screen, shell, safeStorage, dialog } = require('electron');
 const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url');
-const steam = require('./lib/steam'), { fresh, tick, importHistory, addDemos, reconcile, isSlot } = require('./lib/sessions'), store = require('./lib/store'), lengths = require('./lib/lengths'), milestones = require('./lib/milestones'), week = require('./ui/week'), backups = require('./lib/backup');
+const steam = require('./lib/steam'), { fresh, tick, importHistory, addDemos, reconcile, isSlot } = require('./lib/sessions'), store = require('./lib/store'), lengths = require('./lib/lengths'), milestones = require('./lib/milestones'), week = require('./ui/week'), backups = require('./lib/backup'), updates = require('./lib/update');
 const { version } = require('./package.json'); // the only place the version number is kept; build.js copies it into the built app
 
 if (process.env.UNHOP_DATA) app.setPath('userData', process.env.UNHOP_DATA); // separate data for testing
@@ -74,7 +74,7 @@ function save() {
 const TAGS = path.join(app.getPath('userData'), 'tags.json');
 let tags = { at: 0, names: {} }; try { tags = { ...tags, ...JSON.parse(fs.readFileSync(TAGS, 'utf8')) }; } catch { /* none yet */ }
 async function refreshTags() { if (Date.now() - tags.at < 30 * 864e5) return; try { tags = { at: Date.now(), names: await store.tags() }; fs.writeFileSync(TAGS, JSON.stringify(tags)); push(); } catch { /* offline; try again next time */ } }
-const view = () => ({ story, earned, tags: tags.names, times: L.times, igdb: fs.existsSync(KEYS), S, games, family, syncedAt, problem, login: app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin, version, home: app.getPath('userData') });
+const view = () => ({ story, earned, tags: tags.names, times: L.times, igdb: fs.existsSync(KEYS), S, games, family, syncedAt, problem, login: app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin, version, update: up, home: app.getPath('userData') });
 const push = extra => { if (win && !win.isDestroyed()) win.webContents.send('state', { ...view(), ...extra }); if (panel?.isVisible()) panel.webContents.send('state'); };
 const changed = extra => { S.rev++; save(); push(extra); };
 const name = id => [...games, ...(S.own || [])].find(g => g.id === id)?.t || 'this game';
@@ -232,6 +232,40 @@ ipcMain.handle('restoreYes', () => {
   Object.assign(S, { live, rev, backupAt, backupErr, picks: S.picks || [] }); S.settings.backupDir = backupDir; changed(); sync(); return view();
 });
 
+/* Updates: checked for when Unhop opens and every six hours, and downloaded in the background. Nothing is installed until you press the button. */
+const UPD = path.join(app.getPath('userData'), 'update.json'), DOWN = path.join(app.getPath('userData'), 'updates');
+let up = { can: updates.able(app), state: '' }, rel = null, file = ''; // state is '', checking, getting, ready, installing, latest, none or failed
+let U = {}; try { U = JSON.parse(fs.readFileSync(UPD, 'utf8')) || {}; } catch { /* no updates yet */ } // told: the version you've had a notification about, to: the one being installed
+const keepU = () => { try { fs.writeFileSync(UPD, JSON.stringify(U)); } catch (e) { console.error('update:', e.message); } };
+const sayUp = x => { up = { can: up.can, ...x }; if (win && !win.isDestroyed()) win.webContents.send('update', up); };
+async function checkUpdate(asked) {
+  if (!up.can || ['checking', 'getting', 'installing'].includes(up.state) || (!asked && (!S.settings.updates || S.live))) return; // no big downloads while you play
+  const was = up; sayUp({ state: 'checking' });
+  try {
+    const r = await updates.latest(); if (!r || !updates.newer(r.version, version)) { rel = null; file = ''; fs.rm(DOWN, { recursive: true, force: true }, () => {}); return sayUp({ state: !asked ? '' : r ? 'latest' : 'none' }); }
+    if (was.state !== 'ready' || r.version !== rel?.version) {
+      let shown = 0; sayUp({ state: 'getting', version: r.version, part: 0 });
+      file = await updates.download(r, DOWN, p => { const n = Math.floor(p * 100); if (n > shown) sayUp({ state: 'getting', version: r.version, part: shown = n }); }); rel = r;
+    }
+    sayUp({ state: 'ready', version: r.version });
+    if (U.told !== r.version) { U.told = r.version; keepU(); if (!asked) notify(`Unhop ${r.version} is ready`, 'Open Settings to install it.', () => show({ open: 'update' })); }
+  } catch (e) { console.error('update:', e.message); sayUp(was.state === 'ready' ? was : asked ? { state: 'failed', say: 'Couldn’t get the update. Check your internet connection and try again.' } : { state: '' }); }
+}
+ipcMain.handle('updateCheck', () => { checkUpdate(true); });
+ipcMain.handle('updateNotes', () => { shell.openExternal(updates.PAGE); });
+ipcMain.handle('updateNow', async () => {
+  if (up.state !== 'ready' || S.live) return; const r = rel; sayUp({ state: 'installing', version: r.version });
+  try {
+    if (!await updates.good(file, r)) throw new Error('the download has changed');
+    if (S.live) return sayUp({ state: 'ready', version: r.version }); // a game opened in the meantime
+    U.to = r.version; keepU(); await updates.install(file, path.dirname(process.execPath)); app.quit();
+  } catch (e) { console.error('update:', e.message); delete U.to; keepU(); rel = null; sayUp({ state: 'failed', say: 'The update didn’t start. Try again.' }); }
+});
+// After an update, says how it went
+function updated() {
+  if (!U.to) return; const ok = !updates.newer(U.to, version); delete U.to; keepU(); push({ say: ok ? `Unhop is now version ${version}` : 'The update didn’t install. You can try again in Settings.' });
+}
+
 async function refreshReleases() { // release dates slip, so check the tracked ones again
   let moved = false;
   for (const r of [...S.rel]) if (r.app) try { const d = await store.details(r.app); const cur = S.rel.find(x => x.id === r.id); if (cur && store.refresh(cur, d)) moved = true; } catch { /* offline; try tomorrow */ }
@@ -247,9 +281,10 @@ app.whenReady().then(async () => {
     return a ? net.fetch(pathToFileURL(a.file).href).then(r => new Response(r.body, { headers: { 'content-type': 'image/jpeg', 'access-control-allow-origin': '*', 'cache-control': 'max-age=3600' } })) : new Response('', { status: 404 });
   });
   dir = await steam.findSteam(); sync(); createWindow();
-  win.once('ready-to-show', () => { if (!process.argv.includes('--hidden')) win.show(); });
+  win.once('ready-to-show', () => { if (!process.argv.includes('--hidden')) win.show(); }); win.webContents.once('did-finish-load', () => setTimeout(updated, 1000));
   tray = new Tray(ICON); tray.setToolTip('Unhop'); tray.on('click', togglePanel); tray.on('double-click', () => { hidePanel(); show(); });
   tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Unhop', click: () => show() }, { type: 'separator' }, { label: 'Quit', click: () => app.quit() }]));
   backUp(); setInterval(backUp, 10 * 60e3); watch(); setInterval(watch, 3000); setInterval(sync, 10 * 60e3);
   refreshTags(); refreshReleases(); setInterval(refreshReleases, 24 * 36e5);
+  if (!process.env.UNHOP_DATA) { setTimeout(checkUpdate, 20e3); setInterval(checkUpdate, 6 * 36e5); } // test copies stay offline
 });

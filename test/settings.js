@@ -2,6 +2,7 @@
 const { app, BrowserWindow, nativeTheme } = require('electron'), fs = require('node:fs'), path = require('node:path');
 const out = process.env.UNHOP_DATA; if (!out) { console.error('Set UNHOP_DATA first'); process.exit(1); }
 let login = false; app.getLoginItemSettings = () => ({ openAtLogin: login }); app.setLoginItemSettings = o => { login = o.openAtLogin; }; // never the real startup setting
+const fake = { version: '9.0.0' }, up = Object.assign(require('../lib/update'), { able: () => true, latest: async () => { if (fake.down) throw new Error('offline'); return fake.version && { version: fake.version }; }, download: async (r, d, part) => { part(.4); await new Promise(r => { fake.arrive = r; }); return 'setup.exe'; }, good: async () => true, install: async (f, d) => { fake.ran = [f, d]; } }); // a pretend GitHub, and nothing is installed
 require('../lib/steam').runningApp = async () => 0; require('../main.js');
 const wait = ms => new Promise(r => setTimeout(r, ms)); setTimeout(() => { console.log('FAIL timed out'); app.exit(2); }, 60e3);
 app.whenReady().then(async () => {
@@ -17,7 +18,7 @@ app.whenReady().then(async () => {
     check('five groups, in order', await js(`return qa('.prefs h3').map(x=>x.textContent).join()==='Notes and reminders,Library,Startup and backups,Keyboard shortcuts,About'`));
     check('About has the version from package.json', await js(`return q('#about h4').textContent`) === 'Version ' + require('../package.json').version);
     check('and where your data is', (await js(`return q('#about p').textContent`)).endsWith(app.getPath('userData')));
-    for (const k of ['popup', 'popupAll', 'remind', 'week', 'family']) {
+    for (const k of ['popup', 'popupAll', 'remind', 'week', 'family', 'updates']) {
       const was = await js(`return S.settings.${k}`); await js(`q('label[for=s-${k}]').click();await w(250)`); const flip = saved()[k];
       await js(`q('#s-${k}').click();await w(250)`); check(`the ${k} switch saves on and off`, flip === !was && saved()[k] === was);
     }
@@ -26,6 +27,12 @@ app.whenReady().then(async () => {
     await js(`q('#s-login').click();await w(200)`); check('Start with Windows is passed on', login === true && await js(`return info.login`));
     await js(`info.family=null;A.settings()`); check('family games are locked on when Unhop can’t tell', await js(`return q('#s-family').disabled&&q('#s-family').checked`)); await js(`info.family=0;A.settings()`); check('and hidden when there are none', await js(`return !q('#s-family')`));
     await js(`info.igdb=false;A.settings();q('[data-a=igdb]').click();await w(100)`); check('IGDB can be connected from here', await js(`return q('#dt').textContent==='Connect IGDB'`)); await js(`info.igdb=true;A.settings()`); check('or disconnected', await js(`return !!q('[data-a=unigdb]')`)); await js(`info.igdb=false`);
+    const box = () => js(`return q('#update').textContent`), press = a => js(`q('#update [data-a=${a}]').click();await w(250)`), v = require('../package.json').version;
+    await js(`A.settings()`); check('no update to install at first', await js(`return !!q('#update [data-a=upcheck]')&&!q('.gear.dot')`));
+    fake.version = v; await press('upcheck'); check('says when you have the latest version', /latest version/.test(await box())); fake.version = ''; await press('upcheck'); check('or nothing has been published', /No published/.test(await box())); fake.down = true; await press('upcheck'); check('or GitHub can’t be reached', /internet connection/.test(await box())); fake.down = false;
+    fake.version = '9.0.0'; await press('upcheck'); check('a new version downloads, with its progress', /9\.0\.0, 40% done/.test(await box())); fake.arrive(); await wait(300); check('then it’s ready, with a dot on the settings button', /ready to install/.test(await box()) && await js(`return !!q('.gear.dot')`));
+    await js(`S.live={g:5,ms:0};showUpdate()`); check('but not during a game', await js(`return q('[data-a=upnow]').disabled`)); await js(`S.live=null;showUpdate()`);
+    fake.version = '9.0.0'; let quits = 0; const quit = app.quit; app.quit = () => { quits++; }; await shot('update-ready'); await press('upnow'); app.quit = quit; check('Update and restart runs setup on this folder, then quits', quits === 1 && fake.ran?.[0] === 'setup.exe' && fake.ran[1] === path.dirname(process.execPath)); check('and remembers what it was installing', JSON.parse(fs.readFileSync(path.join(out, 'update.json'), 'utf8')).to === '9.0.0');
     const dir = path.join(out, 'a long folder name for backups'); fs.mkdirSync(dir); process.env.UNHOP_PICK = dir; await js(`A.settings();q('[data-a=backupdir]').click();await w(500)`);
     check('backups start, and offer the other actions', await js(`return /Last saved today/.test(q('#backups').textContent)&&['backupnow','backupdir','backupoff','restore'].every(a=>q('#backups + .row [data-a='+a+']'))`));
     for (const [W, H] of [[1320, 880], [800, 700], [420, 700]]) {

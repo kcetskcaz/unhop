@@ -285,3 +285,18 @@ test('a pick changed within five minutes is ignored, the first one never is, and
   const f = F.focusWeek([{ g: 1, at: 2 * H, m: 50 }, { g: 2, at: 9.8 * H, m: 100 }, { g: 9, at: 12 * H, m: 50 }, { g: 3, at: 15 * H, m: 10 }, { g: 4, at: 18 * H, m: 5 }], P, 0, 48 * H);
   assert.deepEqual([f.mine, f.other, f.role], [{ 1: 50, 2: 100, 9: 50 }, { 3: 10, 4: 5 }, { 1: 'main', 2: 'main', 9: 'cozy' }]); const S = F.settled(P); assert.deepEqual([F.leftAt(S, 1, 'main'), F.leftAt(S, 2, 'main'), F.leftAt(S, 3, 'main'), F.leftAt(S, 9, 'cozy')], [10 * H + 6e4, 20 * H, 0, 0]);
 });
+test('updates compare versions by number', () => {
+  const { newer } = require('../lib/update'); assert.ok(newer('0.3.10', '0.3.9')); assert.ok(newer('v1.0.0', '0.9.9')); assert.ok(!newer('0.3.0', '0.3.0')); assert.ok(!newer('0.2.9', '0.3.0')); assert.ok(!newer('nonsense', '0.3.0'));
+});
+test('only a published release with a checked setup exe is offered, and a damaged download is thrown away', async t => {
+  const U = require('../lib/update'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unhop-update-')), body = Buffer.from('pretend setup'), sha = require('node:crypto').createHash('sha256').update(body).digest('hex'); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const asset = { name: 'Unhop-Setup-0.4.0.exe', size: body.length, digest: 'sha256:' + sha, browser_download_url: U.PAGE + '/download/v0.4.0/Unhop-Setup-0.4.0.exe' }, out = { tag_name: 'v0.4.0', draft: false, prerelease: false, assets: [asset] };
+  let answer; t.mock.method(globalThis, 'fetch', async () => answer); const see = d => { answer = Response.json(d); return U.latest(); };
+  const rel = await see(out); assert.equal(rel.version, '0.4.0');
+  for (const d of [{ ...out, draft: true }, { ...out, prerelease: true }, { ...out, assets: [] }, { ...out, tag_name: 'beta' }, { ...out, assets: [{ ...asset, digest: null }] }, { ...out, assets: [{ ...asset, browser_download_url: 'https://example.com/x.exe' }] }]) assert.equal(await see(d), null);
+  answer = new Response('', { status: 404 }); assert.equal(await U.latest(), null); answer = new Response('', { status: 500 }); await assert.rejects(U.latest());
+  answer = new Response('pretend virus'); await assert.rejects(U.download(rel, dir), /damaged/); assert.deepEqual(fs.readdirSync(dir), []);
+  fs.writeFileSync(path.join(dir, 'Unhop-Setup-0.3.0.exe'), 'old'); let part = 0; answer = new Response(body); const f = await U.download(rel, dir, p => { part = p; }); assert.equal(part, 1); assert.deepEqual(fs.readdirSync(dir), [rel.name]);
+  answer = null; assert.equal(await U.download(rel, dir), f); // already there, so not fetched again
+  fs.writeFileSync(f, 'pretend virus'); assert.equal(await U.good(f, rel), false);
+});
