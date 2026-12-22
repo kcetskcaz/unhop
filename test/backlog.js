@@ -23,6 +23,17 @@ app.whenReady().then(async () => {
     await js(`qa('.soon [data-a=up]')[1].click();await w(300)`); check('and up one', await js(`return S.queue[0]===Q[3]`)); check('the ends can’t move further', await js(`return q('.soon [data-a=up]').disabled&&qa('.later [data-a=down]').at(-1).disabled`));
     await js(`q('.later [data-a=unqueue]').click();await w(300)`); check('a game can be taken out', await js(`return S.queue.length===5&&!S.queue.includes(Q[2])`));
 
+    // dragging, and the first three
+    await js(`window.pull=async(i,j)=>{const L=qa('[data-drag]'),dt=new DataTransfer(),ev=(t,x)=>x.dispatchEvent(new DragEvent(t,{bubbles:true,cancelable:true,dataTransfer:dt}));ev('dragstart',L[i]);const ok=!ev('dragover',L[j]),line=L[j].className;ev('drop',L[j]);ev('dragend',L[i]);await w(300);return ok&&line};window.was=[...S.queue]`);
+    check('dragging down lands after the game it’s dropped on', await js(`const l=await pull(0,3);return l==='after'&&S.queue.join()===[was[1],was[2],was[3],was[0],was[4]].join()`));
+    check('dragging up lands before it', await js(`const l=await pull(3,0);return l==='before'&&S.queue.join()===was.join()`));
+    check('dropping a game on itself does nothing', await js(`const l=await pull(1,1);return !l&&S.queue.join()===was.join()&&!q('.held,.before,.after')`));
+    await js(`qa('.soon [data-a=unqueue]')[1].click();await w(300)`); check('one of the first three can be taken out', await js(`return S.queue.length===4&&!S.queue.includes(was[1])`));
+
+    // a game's details, and finished covers
+    check('the rarely used buttons wait under More', await js(`A.open(S.queue[0]);await w(200);const v=x=>x.checkVisibility(),h=q('#dlg [data-a=hide]'),n=[...q('#dlg').querySelectorAll('.btn')].filter(v).length,was=v(h);qa('#dlg summary').at(-1).click();await w(100);return !was&&v(h)&&n<=6&&qa('#dlg [data-a=close]').length===1`)); await shot('details');
+    await js(`q('#dlg').close();window.f=S.queue[0];await change('',()=>finished(f));A.filter('finished');await w(300)`); check('a finished cover is marked once', await js(`const c=q('.tick[data-id="'+f+'"]').closest('.card');return c.querySelector('.flag').textContent==='Finished'&&(c.matches(':hover')||getComputedStyle(c.querySelector('.tick')).opacity==='0')`));
+
     // the Started filter
     await js(`await change('',()=>{for(const g of games)if(!slotOf(g.id))meta(g.id,{st:''});S.queue=Q.slice(0,4)});A.filter('all');A.only('begun');shown=5000;q('#shelf').innerHTML=shelf();await w(200)`);
     check('Started lists every one, and only those', await js(`const L=seen(),want=games.filter(g=>g.min>0&&!slotOf(g.id)&&!M(g.id).skip&&!allFins(g.id).length).map(g=>g.id);return L.length===new Set(L).size&&L.length===want.length&&want.every(i=>L.includes(i))&&!L.includes(a)&&L.includes(Q[0])`)); await shot('begun');
@@ -44,6 +55,8 @@ app.whenReady().then(async () => {
     await js(`q('[data-a=undonext]').click();await w(300)`); check('it can be undone from there', await js(`return S.main===a&&status(G(a))==='playing'&&!q('#dlg').open`));
     await js(`await change('Finished',()=>finished(a));await w(300);q('.nextup [data-a=pick]').click();await w(300)`); check('one click makes it your main game', await js(`return S.main===Q[0]&&!S.queue.includes(Q[0])&&!q('#dlg').open`));
     await js(`await change('',()=>{S.queue=[]});await change('Finished',()=>finished(Q[0]));await w(300)`); check('with an empty backlog nothing pops up', await js(`return !S.main&&!q('#dlg').open`));
+    await js(`window.kept=JSON.stringify(S);await change('',()=>{S.log=[];S.picks=[];for(const k in S.meta)S.meta[k]={}});location.hash='stats';await w(300)`); check('with nothing played, Stats says how it fills in', await js(`return q('#view h1').textContent==='Nothing to show yet'&&!q('.plot,.figs')`)); await shot('stats-empty');
+    await js(`await change('',()=>{S={...JSON.parse(kept),rev:S.rev}})`);
     check('saved to disk', JSON.parse(fs.readFileSync(path.join(out, 'unhop.json'), 'utf8')).main === 0);
     await js(`await change('',()=>{setSlot(a,'main');S.queue=Q.slice(0,5)});location.hash='library';A.filter('queue')`); win.setSize(600, 900); await wait(500); check('no sideways scroll when narrow', await js('return document.documentElement.scrollWidth<=innerWidth')); await shot('narrow');
   } catch (e) { check(String(e), false); }
