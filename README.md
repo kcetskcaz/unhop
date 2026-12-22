@@ -1,5 +1,7 @@
 # <img src="docs/logo.svg" width="36" alt="" align="absmiddle"> unhop
 
+[![Tests](https://github.com/kcetskcaz/unhop/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/kcetskcaz/unhop/actions/workflows/tests.yml) [![Latest release](https://img.shields.io/github/v/release/kcetskcaz/unhop?label=release)](https://github.com/kcetskcaz/unhop/releases/latest) [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 I kept hopping between games, then forgetting the story and starting over. It burned me out, and I never felt like I was making a dent in my backlog.
 
 I made unhop to organize that backlog, keep me focused on a couple games at a time, and remind me what I was doing when one sits on the shelf for a couple weeks because...life happens.
