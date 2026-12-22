@@ -1,0 +1,9 @@
+const { contextBridge, ipcRenderer } = require('electron');
+const call = n => v => ipcRenderer.invoke(n, v);
+contextBridge.exposeInMainWorld('unhop', {
+  get: call('get'), save: call('save'), sync: call('sync'), play: call('play'), login: call('login'), search: call('search'), connect: call('connect'), disconnect: call('disconnect'), hltb: call('hltb'), twitch: call('twitch'), details: call('details'),
+  backupDir: call('backupDir'), backupNow: call('backupNow'), backupOff: call('backupOff'), restorePick: call('restorePick'), restoreYes: call('restoreYes'),
+  feats: call('feats'), look: call('look'), panel: call('panel'), panelFit: call('panelFit'), panelDo: call('panelDo'),
+  onLive: fn => { ipcRenderer.on('live', (_, v) => fn(v)); },
+  onState: fn => { ipcRenderer.on('state', (_, v) => fn(v)); }
+});

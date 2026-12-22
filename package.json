@@ -1,0 +1,16 @@
+{
+  "name": "unhop",
+  "productName": "Unhop",
+  "version": "0.1.0",
+  "description": "One main game, one cozy game, and a note about what to do next.",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "node build.js",
+    "test": "node --test test/core.test.js"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2"
+  }
+}

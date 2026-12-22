@@ -1,0 +1,32 @@
+// The Stats page: hops, follow-through, habits, backlog and taste, with throwaway save data. Run like smoke.js.
+const { app, BrowserWindow, nativeTheme } = require('electron'), fs = require('node:fs'), path = require('node:path');
+const out = process.env.UNHOP_DATA; if (!out) { console.error('Set UNHOP_DATA first'); process.exit(1); }
+require('../lib/steam').runningApp = async () => 0; require('../main.js');
+const wait = ms => new Promise(r => setTimeout(r, ms)); setTimeout(() => { console.log('FAIL timed out'); app.exit(2); }, 60e3);
+app.whenReady().then(async () => {
+  let bad = 0; const check = (n, ok) => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', n); };
+  try {
+    await wait(1500); const win = BrowserWindow.getAllWindows()[0]; win.setPosition(-5000, 0); nativeTheme.themeSource = 'dark';
+    win.webContents.on('console-message', e => { if (String(e.level) === 'error') check('page error: ' + e.message, false); });
+    const js = c => win.webContents.executeJavaScript(`(async()=>{const q=s=>document.querySelector(s),w=ms=>new Promise(r=>setTimeout(r,ms)),type=t=>{q('#nextq').value=t;q('#nextq').dispatchEvent(new Event('input',{bubbles:true}))};${c}})()`, true);
+    const shot = async n => { await wait(900); for (let i = 0; i < 2; i++) { win.webContents.invalidate(); await win.webContents.capturePage(); await wait(300); } fs.writeFileSync(path.join(out, n + '.png'), (await win.webContents.capturePage()).resize({ width: 1100 }).toPNG()); };
+    const REAL = process.env.APPDATA + '/Unhop/', load = f => { try { return JSON.parse(fs.readFileSync(REAL + f)); } catch { return {}; } }, times = load('lengths.json').times || {}, marks = Object.entries(load('unhop.json').meta || {}).filter(([, m]) => m.st).map(([k, m]) => [+k, m.st]); // read only, for realistic pictures
+    await js(`const T=${JSON.stringify(times)};const keep=take;info.times=T;window.take=v=>{keep(v);info.times=T};const g=[...games].filter(g=>g.hero).sort((a,b)=>b.last-a.last);[window.a,window.b,window.c]=g.map(x=>x.id);await change('',()=>{${JSON.stringify(marks)}.forEach(([i,s])=>meta(i,{st:s}));setSlot(a,'main')});location.hash='stats';await w(400)`);
+    check('no hops to begin with', await js(`return /^No hops since/.test(q('#hops .big').textContent)`));
+    await js(`await change('',()=>setSlot(b,'main'));await w(100)`); check('changing main game counts as a hop', await js(`return /^1 hop since/.test(q('#hops .big').textContent)&&S.picks.length===2`));
+    await js(`await change('',()=>setSlot(a,'main'));await w(100)`); check('putting it straight back does not', await js(`return /^No hops/.test(q('#hops .big').textContent)&&S.picks.length===1`));
+    await js(`await change('',()=>setSlot(b,'main'));await change('',()=>setSlot(c,'main'));await w(100)`); check('two hops', await js(`return /^2 hops/.test(q('#hops .big').textContent)&&document.querySelectorAll('.hops li').length===2`));
+    await js(`q('.hops [data-a=hop]').click();await w(300)`); check('one can be ignored', await js(`return /^1 hop /.test(q('#hops .big').textContent)&&!!q('.hops .off')`)); await js(`q('#hops').scrollIntoView()`); await shot('hops');
+    await js(`q('#toast button').click();await w(300)`); check('and undone', await js(`return /^2 hops/.test(q('#hops .big').textContent)`)); await js(`q('.hops [data-a=hop]').click();await w(300);q('.hops .off [data-a=hop]').click();await w(300)`); check('or counted again', await js(`return /^2 hops/.test(q('#hops .big').textContent)`));
+    await js(`q('[data-a=hopreset]').click();await w(300)`); check('the count resets', await js(`return /^No hops/.test(q('#hops .big').textContent)&&!q('.hops')`)); await js(`q('[data-a=hopall]').click();await w(300)`); check('a reset can be taken back later', await js(`return /^2 hops/.test(q('#hops .big').textContent)`));
+    await js(`await change('',()=>{finished(c);});await change('',()=>setSlot(a,'main'));await w(200)`); check('finishing a game is not a hop', await js(`return /^2 hops/.test(q('#hops .big').textContent)&&/isn’t a hop/.test(q('.hops').textContent)`));
+    await js(`for(let i=0;i<20&&!Object.keys(info.tags||{}).length;i++)await w(300);draw()`); for (const i of ['follow', 'habits', 'backlog', 'taste']) console.log(i + ':', await js(`return q('#${i} .big')?.textContent+' / '+(q('#${i} .mute')?.textContent||'')`));
+    check('your own games are never listed as pulling you away', await js(`const has=()=>[...document.querySelectorAll('.pulls [data-id]')].some(b=>+b.dataset.id===S.main||+b.dataset.id===S.cozy);return !has()`)); check('sections share one grid, with nothing left empty', await js(`const L=[...document.querySelectorAll('.stat')],x=L.map(s=>Math.round(s.children[1].getBoundingClientRect().left));return L.length===7&&new Set(x).size===1&&L.every(s=>s.children.length===2&&s.children[1].textContent.trim())`));
+    check('every section has something to say', await js(`return ['follow','habits','backlog'].every(i=>q('#'+i+' .big'))&&document.querySelectorAll('.heat>i').length===168`)); check('no broken values', await js(`return !/NaN|undefined|null|Infinity/.test(q('#view').textContent)`));
+    await js(`q('#habits').scrollIntoView()`); await shot('habits'); await js(`q('#backlog').scrollIntoView()`); await shot('backlog'); console.log('taste rows:', await js(`return [...document.querySelectorAll('#taste .rows li')].map(x=>x.textContent).join(' | ')`));
+    const n = await js(`return followThrough(facts(),Date.now()).full.length`); if (n) { await js(`q('[data-a=review]').click();await w(200)`); check('review opens ready on Done', await js(`return document.activeElement.textContent==='Done'`)); await shot('review'); await js(`q('[data-a=reviewed]').click();await w(400)`); check('reviewing marks one finished and keeps the list open', await js(`return followThrough(facts(),Date.now()).full.length===${n - 1}&&(${n}===1||q('#dlg').open)`)); await js(`q('#dlg').close()`); }
+    win.setSize(600, 800); await wait(400); check('no sideways scroll when narrow', await js('return document.documentElement.scrollWidth<=innerWidth')); await js(`q('#habits').scrollIntoView()`); await shot('narrow'); win.setSize(1320, 880); nativeTheme.themeSource = 'light'; await js(`q('#backlog').scrollIntoView()`); await shot('light');
+    check('saved to disk', JSON.parse(fs.readFileSync(path.join(out, 'unhop.json'), 'utf8')).picks.some(p => p.done));
+  } catch (e) { check(String(e), false); }
+  app.exit(bad ? 1 : 0);
+});
