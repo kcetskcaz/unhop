@@ -39,7 +39,7 @@ app.whenReady().then(async () => {
     await js(`A.queue(t);await w(300)`); check('putting a hidden game in the backlog brings it back', await js(`return status(G(t))==='queue'&&M(t).st===''`));
 
     // when your main game ends
-    await js(`location.hash='now';await w(300);await change('Finished',()=>finished(a));await w(300)`); check('finishing your main game offers the first in your backlog', await js(`return q('#dlg').open&&q('.nextup h3').textContent===G(Q[0]).t&&/You finished/.test(q('#dlg').textContent)`)); await shot('next');
+    await js(`location.hash='now';await w(300);await change('Finished',()=>finished(a));await w(300)`); check('finishing your main game offers the first in your backlog', await js(`return q('#dlg').open&&q('#toast').hidden&&q('.nextup h3').textContent===G(Q[0]).t&&/You finished/.test(q('#dlg').textContent)`)); await shot('next');
     check('and it fits without scrolling', await js(`return q('#dlg').scrollHeight<=q('#dlg').clientHeight+1`));
     await js(`q('[data-a=undonext]').click();await w(300)`); check('it can be undone from there', await js(`return S.main===a&&status(G(a))==='playing'&&!q('#dlg').open`));
     await js(`await change('Finished',()=>finished(a));await w(300);q('.nextup [data-a=pick]').click();await w(300)`); check('one click makes it your main game', await js(`return S.main===Q[0]&&!S.queue.includes(Q[0])&&!q('#dlg').open`));
