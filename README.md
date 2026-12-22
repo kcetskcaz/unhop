@@ -21,7 +21,11 @@ The other pages:
 
 ## Getting started
 
-You need Windows, [Node.js](https://nodejs.org), and Steam installed and signed in.
+You need Windows, with Steam installed and signed in.
+
+Download the latest `Unhop-Setup` exe from [Releases](https://github.com/kcetskcaz/unhop/releases) and run it. It adds Unhop to the Start menu. To update, run the newer one. You can uninstall Unhop from Windows Settings, and your notes stay on your PC.
+
+To run it from the code, install [Node.js](https://nodejs.org) and then:
 
 ```
 npm install
@@ -59,7 +63,7 @@ Unhop is plain JavaScript on Electron.
 | `lib/` | Reading Steam's files, deciding what counts as a session, store and IGDB lookups |
 | `ui/` | The pages, and the sums behind them (focus, hops, finish dates, suggestions) |
 | `test/` | The tests |
-| `tools/` | Draws the icon and puts it in the `.exe` |
+| `tools/` | Draws the icon, puts it in the `.exe`, and makes the setup |
 
 `npm test` checks the rules and takes about a second. `npm run test:all` also opens the real app off screen and clicks through every page, which takes about three minutes. It uses throwaway saves, but it needs Steam and a library with some games in it. To run only some of it, name the parts:
 
@@ -81,6 +85,6 @@ Some things that are hard to tell from the code:
 
 1. In GitHub Desktop, open History, right-click the commit and choose Create Tag. Name it with a `v` and three numbers, like `v0.3.0`.
 2. Click Push origin.
-3. GitHub builds Unhop, checks that it opens and saves it as a draft on the repo's Releases page. Read it over there and publish it when you're happy with it.
+3. GitHub builds Unhop, checks that it opens and saves the setup exe and a zip as a draft on the repo's Releases page. Read it over there and publish it when you're happy with it.
 
 The release gets its version number from the tag, so you don't need to change `package.json` first. Builds you make yourself still use the number in `package.json`.
