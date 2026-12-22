@@ -1,11 +1,11 @@
-# Pushing a version tag such as v0.3.0 builds Unhop and puts it in a draft release, which only you can see until you publish it.
+# Pushing a version tag such as v0.3.0 builds Unhop and puts a setup exe and a zip in a draft release, which only you can see until you publish it.
 # Pull requests that touch the build make the app and check that it opens, and release nothing.
 name: Release
 on:
   push:
     tags: ['v*']
   pull_request:
-    paths: [.github/workflows/release.yml, build.js, tools/set-icon.ps1, test/built.js, package.json, package-lock.json]
+    paths: [.github/workflows/release.yml, build.js, tools/set-icon.ps1, tools/setup.iss, test/built.js, test/setup.js, package.json, package-lock.json]
 permissions:
   contents: write
 concurrency:
@@ -40,16 +40,24 @@ jobs:
       - name: Zip it
         shell: pwsh
         run: Compress-Archive -Path out/Unhop -DestinationPath Unhop.zip
+      - name: Make the setup exe
+        shell: pwsh
+        run: |
+          $v = node -p "require('./package.json').version"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DAppVersion=$v" tools\setup.iss
+      - name: Check that setup installs, updates and uninstalls
+        run: node test/setup.js Unhop-Setup-*.exe out/Unhop
       - name: Make the draft release
         if: github.ref_type == 'tag'
         run: |
-          tag=$GITHUB_REF_NAME; zip="Unhop-$tag.zip"; mv Unhop.zip "$zip"
+          tag=$GITHUB_REF_NAME; zip="Unhop-$tag.zip"; setup="Unhop-Setup-${tag#v}.exe"; mv Unhop.zip "$zip"
           last=$(git describe --tags --abbrev=0 --match 'v*' "$tag^" 2>/dev/null || true)
           {
             echo "## Changes"; echo
             git log --no-merges --format='- %s' "${last:+$last..}$tag"
             echo; echo "## Installing"; echo
-            echo "Download $zip and unzip it. If Unhop is already running, quit it from the tray. Then replace your old Unhop folder with the new one and open Unhop.exe. Your notes and settings are kept somewhere else, so they stay as they are."
+            echo "Download $setup and run it. It adds Unhop to the Start menu, or updates the Unhop you already have. Your notes and settings stay as they are."
             echo; echo "Windows may say it doesn't recognize the app. Choose More info, then Run anyway."
+            echo; echo "$zip has the same app without the setup. Quit Unhop from the tray, unzip it and replace your old Unhop folder."
           } > notes.md
-          gh release create "$tag" "$zip" --draft --verify-tag --title "Unhop ${tag#v}" --notes-file notes.md
+          gh release create "$tag" "$setup" "$zip" --draft --verify-tag --title "Unhop ${tag#v}" --notes-file notes.md

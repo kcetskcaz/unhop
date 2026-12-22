@@ -16,4 +16,6 @@ if (fs.existsSync(done)) {
   try { fs.renameSync(done, aside); } catch { console.error('Unhop is running, so the new version is waiting in ' + out + '. Quit Unhop from the tray and build again.'); process.exit(1); }
   fs.rmSync(old, { recursive: true, force: true }); fs.renameSync(aside, old);
 }
-fs.renameSync(out, done); console.log('Built ' + path.join(done, 'Unhop.exe'));
+fs.renameSync(out, done);
+if (fs.existsSync(old)) for (const f of fs.readdirSync(old)) if (/^unins\d+\./.test(f)) fs.copyFileSync(path.join(old, f), path.join(done, f)); // if setup installed Unhop here, Windows can still uninstall it
+console.log('Built ' + path.join(done, 'Unhop.exe'));
