@@ -36,3 +36,7 @@ You need [Node.js](https://nodejs.org). Run `npm install`, then `npm start`.
 4. Check the draft and publish it.
 
 Updates only work while this repo is public. If it moves, change `REPO` in `lib/update.js`.
+
+## License
+
+[MIT](LICENSE)

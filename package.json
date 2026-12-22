@@ -3,6 +3,7 @@
   "productName": "Unhop",
   "version": "0.2.0",
   "description": "One main game, one cozy game, and a note about what to do next.",
+  "license": "MIT",
   "private": true,
   "main": "main.js",
   "scripts": {
