@@ -20,7 +20,7 @@ Updates are in Settings, under About. For completion times, connect [IGDB](https
 
 Notes are saved on your PC in `%APPDATA%\Unhop`. You can pick a backup folder in Settings.
 
-Unhop never changes Steam's files. It goes online for Steam game info, IGDB if you connect it, Google fonts, and updates from GitHub, which you can turn off.
+Unhop never changes Steam's files. It goes online for Steam game info, IGDB if you connect it, and updates from GitHub, which you can turn off.
 
 ## Run it from the code
 
@@ -41,4 +41,4 @@ Updates only work while this repo is public. If it moves, change `REPO` in `lib/
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The fonts in `ui/fonts` use the SIL Open Font License.

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, Notification, nativeImage, ipcMain, protocol, net, screen, shell, safeStorage, dialog } = require('electron');
+const { app, BrowserWindow, Tray, Menu, Notification, nativeImage, ipcMain, nativeTheme, protocol, net, screen, shell, safeStorage, dialog } = require('electron');
 const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url');
 const steam = require('./lib/steam'), { fresh, tick, importHistory, addDemos, reconcile, isSlot } = require('./lib/sessions'), store = require('./lib/store'), lengths = require('./lib/lengths'), milestones = require('./lib/milestones'), week = require('./ui/week'), backups = require('./lib/backup'), updates = require('./lib/update');
 const { version } = require('./package.json'); // the only place the version number is kept; build.js copies it into the built app
@@ -10,7 +10,8 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'art', privileges: { standard: t
 
 const FILE = path.join(app.getPath('userData'), 'unhop.json');
 let win, tray, panel = null, panelHid = 0, panelWanted = false, quitting = false, dir = null, games = [], art = new Map(), family = 0, syncedAt = 0, problem = '';
-let S = load();
+let themed = 'system'; // the theme the windows are using now
+let S = load(); applyTheme();
 S.picks ||= S.main || S.cozy ? [{ at: Date.now(), main: S.main, cozy: S.cozy }] : []; // history of your two games, for the focus score
 
 /* Completion times: kept apart from your notes, with the IGDB codes encrypted by Windows for this account only */
@@ -65,7 +66,12 @@ function load() {
   if (lost) for (const f of [FILE, FILE + '.bak']) if (fs.existsSync(f)) fs.copyFileSync(f, f + '.unreadable-' + Date.now());
   return fresh();
 }
+// Your theme choice colors both windows and their title bars. Only set when it changes.
+function applyTheme() { const t = ['light', 'dark'].includes(S.settings.theme) ? S.settings.theme : 'system'; if (t !== themed) nativeTheme.themeSource = themed = t; }
+const paper = () => nativeTheme.shouldUseDarkColors ? '#181a1f' : '#ffffff'; // what a window shows before its page is drawn
+nativeTheme.on('updated', () => { for (const w of [win, panel]) if (w && !w.isDestroyed()) w.setBackgroundColor(paper()); });
 function save() {
+  applyTheme();
   fs.mkdirSync(path.dirname(FILE), { recursive: true });
   fs.writeFileSync(FILE + '.tmp', JSON.stringify(S, null, 1));
   if (fs.existsSync(FILE)) fs.copyFileSync(FILE, FILE + '.bak');
@@ -136,7 +142,7 @@ async function watch() {
 
 const ICON = path.join(__dirname, 'ui', 'unhop.ico'); // every size from 16 to 256; drawn by tools/icons.js
 function createWindow() {
-  win = new BrowserWindow({ width: 1320, height: 880, minWidth: 420, minHeight: 560, show: false, title: 'Unhop', icon: ICON, backgroundColor: '#181a1f', autoHideMenuBar: true,
+  win = new BrowserWindow({ width: 1320, height: 880, minWidth: 420, minHeight: 560, show: false, title: 'Unhop', icon: ICON, backgroundColor: paper(), autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false } });
   win.removeMenu();
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -149,7 +155,7 @@ function createWindow() {
 function togglePanel() {
   if (panel?.isVisible() || Date.now() - panelHid < 300) return hidePanel(); // the click that closes it reaches the icon just after the panel loses focus
   panelWanted = true; if (panel) return panel.webContents.send('state');
-  panel = new BrowserWindow({ width: 400, height: 420, show: false, frame: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, title: 'Unhop', icon: ICON, backgroundColor: '#181a1f',
+  panel = new BrowserWindow({ width: 400, height: 420, show: false, frame: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, title: 'Unhop', icon: ICON, backgroundColor: paper(),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false } });
   panel.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); panel.webContents.on('will-navigate', e => e.preventDefault());
   panel.on('blur', () => { if (panel?.isVisible()) hidePanel(); }); panel.on('closed', () => { panel = null; });
