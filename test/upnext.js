@@ -1,4 +1,4 @@
-// Adds games to Up Next in the real app with throwaway save data. Run like smoke.js; takes about 10 seconds.
+// Adds games to the backlog in the real app with throwaway save data. Run like smoke.js; takes about 10 seconds.
 const { app, BrowserWindow, nativeTheme } = require('electron'), fs = require('node:fs'), path = require('node:path');
 const out = process.env.UNHOP_DATA; if (!out) { console.error('Set UNHOP_DATA first'); process.exit(1); }
 require('../lib/steam').runningApp = async () => 0; require('../main.js');
@@ -13,13 +13,14 @@ app.whenReady().then(async () => {
     await js(`const g=[...games].sort((a,b)=>b.last-a.last);window.a=g[0].id;window.b=g[1].id;window.f=g[2].id;await change('',()=>{setSlot(a,'main');meta(f,{st:'finished'})});location.hash='library';await w(300);q('[data-a=filter][data-id=queue]').click();q('[data-a=addnext]').click()`);
     check('Not started is no longer a tab', await js(`return !q('[data-a=filter][data-id=new]')`)); check('adding starts with every unplayed game', await js(`const l=[...document.querySelectorAll('#nexts [data-a=queue]')];return l.length>10&&l.length===games.filter(g=>status(g)==='new').length&&l.every(x=>!G(+x.dataset.id).min)`)); await shot('new'); await js(`q('#nextf [data-id=all]').click()`);
     check('the main game is not offered', await js(`return !q('#nexts [data-id="'+a+'"]')&&!!q('#nexts [data-id="'+b+'"]')`)); await shot('add');
-    await js(`type(G(b).t);q('#nexts [data-id="'+b+'"]').click();await w(400)`); check('a library game is added from search', await js(`return S.queue.join()===String(b)&&document.querySelectorAll('#shelf .game').length===1`));
+    await js(`type(G(b).t);q('#nexts [data-id="'+b+'"]').click();await w(400)`); check('a library game is added from search', await js(`return S.queue.join()===String(b)&&q('.soon h3').textContent===G(b).t`));
     await js(`q('[data-a=addnext]').click();type(G(b).t)`); check('a game already in the library can’t be added twice', await js(`return !q('#nexts [data-a=addown]')&&!q('#nexts [data-id="'+b+'"]')`));
     await js(`type('Zz <b>Switch</b> game')`); await shot('hand'); await js(`q('[data-a=addown]').click();await w(400)`);
     check('a game outside Steam is added by hand, as plain text', await js(`return S.queue.length===2&&S.queue[1]===-1&&G(-1).t==='Zz <b>Switch</b> game'&&!q('#shelf b')`));
-    await js(`q('[data-a=addnext]').click();q('#nextf [data-id=all]').click();q('#nexts [data-id="'+f+'"]').click();await w(400)`); check('a finished game can go back to up next', await js(`return S.queue.length===3&&status(G(f))==='queue'`)); await shot('three');
-    await js(`q('[data-a=addnext]').click()`); check('a fourth asks you to remove one', await js(`return !q('#nextq')&&document.querySelectorAll('#dlg [data-a=unqueue]').length===3`)); await shot('full');
-    await js(`q('#dlg [data-a=unqueue][data-id="'+f+'"]').click();await w(400)`); check('removing makes room', await js(`return S.queue.length===2&&status(G(f))==='finished'`));
+    await js(`q('[data-a=addnext]').click();q('#nextf [data-id=all]').click();q('#nexts [data-id="'+f+'"]').click();await w(400)`); check('a finished game can go in the backlog', await js(`return S.queue.length===3&&status(G(f))==='queue'`)); await shot('three');
+    await js(`q('[data-a=addnext]').click();q('#nexts [data-a=queue]').click();await w(400)`); check('there is room for a fourth', await js(`return S.queue.length===4&&document.querySelectorAll('.later li').length===1`)); await shot('four');
+    await js(`q('.later [data-a=unqueue]').click();await w(400)`); check('and it can be taken out', await js(`return S.queue.length===3&&!q('.later')`));
+    await js(`A.open(f);q('#dlg [data-a=unqueue]').click();await w(400)`); check('removing makes room', await js(`return S.queue.length===2&&status(G(f))==='finished'`));
     await js(`A.open(-1);await w(100)`); check('its page offers logging, not Steam', await js(`return !!q('#dlg [data-a=add]')||!!q('#dlg [data-a=delown]')`));
     await js(`A.delown(-1);await w(300);window.gone=!S.own.length&&S.queue.length===1;q('#toast button').click();await w(300)`); check('deleting works and can be undone', await js(`return gone&&S.own.length===1&&S.queue.length===2`));
     await js(`await change('',()=>setSlot(-1,'cozy'));location.hash='now';await w(300);q('.slot:last-child [data-a=add]').click();q('#f-m').value=90;q('dialog form').requestSubmit();await w(400)`); check('a hand-added game can be your cozy game and log time', await js(`return G(-1).min===90&&S.log.some(l=>l.g===-1&&l.m===90)&&/1h 30m/.test(q('.slot:last-child').textContent)`));

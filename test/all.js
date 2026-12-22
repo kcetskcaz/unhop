@@ -2,7 +2,7 @@
 // Results and pictures go to a temporary folder, which is removed when everything passes.
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { spawn } = require('node:child_process');
 const root = path.join(__dirname, '..'), electron = require('electron'), base = fs.mkdtempSync(path.join(os.tmpdir(), 'unhop-test-')), want = process.argv.slice(2);
-const jobs = [['clicks', 'smoke', { UNHOP_PART: 'clicks' }], ['timer', 'smoke', { UNHOP_PART: 'timer' }], ...['ideas', 'anygame', 'percent', 'journal', 'extras', 'fixes', 'finish', 'features', 'stats', 'cozy', 'nowpage', 'upnext', 'scroll', 'settings'].map(n => [n, n, {}]), ['offline', 'offline', { UNHOP_BREAK: 'offline' }], ['format', 'offline', { UNHOP_BREAK: 'format' }]].filter(j => !want.length || want.includes(j[0]));
+const jobs = [['clicks', 'smoke', { UNHOP_PART: 'clicks' }], ['timer', 'smoke', { UNHOP_PART: 'timer' }], ...['ideas', 'anygame', 'percent', 'journal', 'extras', 'fixes', 'finish', 'features', 'stats', 'cozy', 'nowpage', 'upnext', 'backlog', 'scroll', 'settings'].map(n => [n, n, {}]), ['offline', 'offline', { UNHOP_BREAK: 'offline' }], ['format', 'offline', { UNHOP_BREAK: 'format' }]].filter(j => !want.length || want.includes(j[0]));
 let failed = 0;
 const run = (name, cmd, args, env) => new Promise(done => {
   const t = Date.now(), p = spawn(cmd, args, { cwd: root, timeout: 180e3, env: { ...process.env, ...env } }); let o = ''; p.stdout.on('data', x => { o += x; }); p.stderr.on('data', x => { o += x; });
