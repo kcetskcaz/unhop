@@ -1,30 +1,73 @@
 # Unhop
 
-One main game, one cozy game, and a note about what to do next.
+Unhop is a Windows app for people who own too many Steam games and keep switching between them. You pick one main game and one cozy game. When you stop playing, you write down what you'll do next, and that note is the first thing you see when you come back.
 
-- `npm run build` makes `Apps\Unhop\Unhop.exe` in your user folder, outside OneDrive. Quit Unhop from the tray first. The version before it is kept in `Apps\Unhop previous`.
-- `npm start` runs it straight from the source.
-- `npm test` checks the rules, in a second. `npm run test:all` also runs the real app through every page with throwaway data, off screen, in about three minutes. Name suites to run only those: `npm run test:all -- extras fixes`.
-- Changes are kept in Git. GitHub Desktop can open this folder to show them.
+![The Now page, with a main game, a cozy game and the next step for each](docs/now.png)
 
-## How it works
+*The playtime and notes in this picture are made up.*
 
-- `lib/steam.js` reads the Steam client's own files: names, playtime, installed games and artwork. It never writes to them and needs no API key.
-- `lib/sessions.js` decides what counts as a session. Every 3 seconds the app asks Windows which Steam game is running. Past sessions, and any played while Unhop was closed, come from Steam's own log of games opening and closing. Steam's playtime totals are the fallback. Demos count too, but stay out of the library.
-- `lib/store.js` searches Steam's public store for release dates. It sends only your search words or a game's id.
-- `lib/lengths.js` gets completion times from IGDB's official API, using your own free Twitch codes. They are encrypted by Windows in `igdb.key`. HowLongToBeat has no official API and blocks automated lookups, so the app only links to it.
-- `ui/plan.js` works out the finish date from the hours a week you choose, and what each release would take. `ui/pace.js` estimates the date if your time gets split between games as usual.
-- `lib/milestones.js` works out story progress from Steam achievements. It looks for one achievement that plainly means "finished the story", then counts the story-like achievements at least as common as it. Percentages come from Steam’s public web service, asked by game number only. If anything is unclear, the app uses hours.
-- `ui/percent.js` turns that, or IGDB’s quick and thorough times, into the percentage and the time left. It also drops IGDB times that can’t be right.
-- `tools/icons.js` draws the logo into `ui/unhop.ico`, and `tools/set-icon.ps1` puts it in the .exe during a build.
-- `lib/family.js` works out which games only other people in your Steam family own, from Steam's licence list on this PC. If Steam changes that file, every game is shown.
-- `lib/cozy.js` guesses which games are cozy from the player tags in Steam's own files.
-- `ui/focus.js` works out the focus score, and `ui/suggest.js` picks what to play next from player tags.
-- `ui/journal.js` is the Journal: a notebook per game, the timeline and note search.
-- `ui/insights.js` works out the other stats: hops, follow-through, when you play, backlog trend and taste.
-- `ui/tray.html` is the small panel you get by clicking the tray icon. It loads nothing from the web.
-- `main.js` is the window, tray, notifications and saved data. `ui/` is everything you see.
+## What it does
 
-Your notes are saved in `%APPDATA%\Unhop\unhop.json`, with the previous copy in `unhop.json.bak`.
+- **Now** shows your two games, the next step in each, and roughly how far through you are.
+- **Sessions** are logged for you. Unhop notices when a Steam game opens and closes, then asks for a note.
+- **Reminders** show your next step when you open one of your two games. If you open something else, you get a nudge about your main game.
+- **Journal** keeps every note, by game or by date, and you can search it.
+- **Library** lists your Steam games, plus any you add by hand.
+- **Releases** tracks upcoming games and works out whether you'd finish your main game before they arrive.
+- **Stats** covers your focus score, how often you hop between main games, and what you tend to finish.
 
-- Games added by hand (Library, Up next, Add a game) are kept in `own` in your saved data with negative ids. `test/upnext.js` checks that feature.
+## Getting started
+
+You need Windows, [Node.js](https://nodejs.org), and Steam installed and signed in.
+
+```
+npm install
+npm start
+```
+
+To make a proper `Unhop.exe`:
+
+```
+npm run build
+```
+
+The build goes in `Apps\Unhop` in your user folder. If Unhop is running, quit it from the tray first, because closing the window only hides it. The version you had before is kept in `Apps\Unhop previous`.
+
+Completion times are optional. They come from [IGDB](https://www.igdb.com), and you connect it in Settings with your own free Twitch developer codes.
+
+## Your data
+
+Everything is saved on your PC in `%APPDATA%\Unhop\unhop.json`, with the previous save beside it in `unhop.json.bak`. There is no Unhop account or server. In Settings you can pick a folder for backups, and Unhop keeps a copy there for each of the last 30 days.
+
+Unhop reads Steam's own files and never writes to them. It does go online for a few things:
+
+- Steam's store and public web service, for release dates, cover art, tag names and how common each achievement is. It sends your search words or a game's id.
+- IGDB, for completion times, if you connect it. Windows encrypts your codes before they're saved.
+- Google Fonts, for the two typefaces.
+
+## Working on it
+
+It's Electron and plain JavaScript, with no framework and no build step for the pages.
+
+| Where | What's there |
+| --- | --- |
+| `main.js` | The window, tray, notifications, saving and backups |
+| `preload.js` | The short list of things the pages can ask `main.js` to do |
+| `lib/` | Reading Steam's files, deciding what counts as a session, store and IGDB lookups |
+| `ui/` | The pages, and the sums behind them (focus, hops, finish dates, suggestions) |
+| `test/` | The tests |
+| `tools/` | Draws the icon and puts it in the `.exe` |
+
+`npm test` checks the rules and takes about a second. `npm run test:all` also opens the real app off screen and clicks through every page, which takes about three minutes. It uses throwaway saves, but it does need Steam and a library with some games in it. To run only some of it, name the parts:
+
+```
+npm run test:all -- extras fixes
+```
+
+A few things that aren't obvious from the code:
+
+- Sessions come from three places. Unhop checks which Steam game is running every 3 seconds, reads Steam's log for anything it missed, and falls back on Steam's playtime totals.
+- Story progress is worked out from achievements. If it isn't clear which one means "finished the story", Unhop goes by hours instead.
+- Cozy games, and games with no real ending, are guesses from Steam's player tags. You can overrule them in the app.
+- HowLongToBeat has no official API and blocks automated lookups, so Unhop only links to it.
+- Games you add by hand have negative ids.
