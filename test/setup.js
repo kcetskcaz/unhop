@@ -25,6 +25,10 @@ async function ask(port, expression) {
     check('updates while Unhop is open', install()); check('and closes it to do that', !running()); check('files from the version before are gone', !fs.existsSync(old));
     check('Start with Windows stays on', startup()); check('notes are untouched', fs.readFileSync(notes, 'utf8').includes('kept'));
 
+    // The same call the app makes when you press Update and restart
+    const { install: update } = require('../lib/update'); spawn(exe(usual), [], { detached: true, stdio: 'ignore' }).unref(); await until(running); await wait(3000); fs.writeFileSync(old, '');
+    const p = await update(setup, usual), ended = new Promise(r => p.on('exit', r)); check('an update from inside the app finishes', await ended === 0 && !fs.existsSync(old)); check('and opens Unhop again', await until(running)); await wait(3000); check('with your notes', running() && fs.readFileSync(notes, 'utf8').includes('kept'));
+
     check('uninstalls', await remove(usual)); check('the app is gone', await until(() => !fs.existsSync(exe(usual)))); check('so are the shortcut and Start with Windows', await until(() => !fs.existsSync(link) && !startup())); check('notes are still there', fs.readFileSync(notes, 'utf8').includes('kept'));
 
     fs.cpSync(built, local, { recursive: true }); check('updates a copy made with npm run build where it is', install() && fs.existsSync(path.join(local, 'unins000.exe')) && !fs.existsSync(exe(usual))); check('and that one uninstalls too', await remove(local));
