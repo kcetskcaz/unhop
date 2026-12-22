@@ -1,4 +1,4 @@
-// Checks the Now page: milestone blocks, the cozy game's progress, the two-line recap, sessions by day and Next in line.
+// Checks the Now page: milestone blocks, the cozy game's progress, the two-line recap, sessions by day and Up next.
 // Run like smoke.js, with throwaway save data; takes about 15 seconds.
 const { app, BrowserWindow, nativeTheme } = require('electron'), fs = require('node:fs'), path = require('node:path');
 const out = process.env.UNHOP_DATA; if (!out) { console.error('Set UNHOP_DATA first'); process.exit(1); }
@@ -58,13 +58,13 @@ app.whenReady().then(async () => {
 
     // 5. next in line
     await js(`window.Q=[...games].filter(g=>!slotOf(g.id)&&g.hero).slice(0,3).map(g=>g.id);await change('',()=>{S.queue=Q.slice(0,2)});await w(200)`);
-    check('Next in line lists up next in order', await js(`return qa('.upn li strong').map(x=>x.textContent).join('|')===Q.slice(0,2).map(i=>G(i).t).join('|')&&/Your two slots are taken/.test(q('.upn').textContent)&&q('.upn [data-a=addnext]').textContent==='Add a game (room for 1)'`));
+    check('Up next is listed in order', await js(`return qa('.upn li strong').map(x=>x.textContent).join('|')===Q.slice(0,2).map(i=>G(i).t).join('|')&&/once you finish one of your two/.test(q('.upn').textContent)&&q('.upn [data-a=addnext]').textContent==='Add a game (room for 1)'`));
     await shot('next');
     await js(`q('.upn li button').click();await w(200)`); check('a game opens its details', await js(`return q('#dlg').open&&q('#dlg').textContent.includes(G(Q[0]).t)`)); await js(`q('#dlg').close();q('.upn [data-a=addnext]').click();await w(200)`);
     check('Add a game opens the up next search', await js(`return q('#dlg').open&&!!q('#nextq')`)); await js(`q('#dlg').close()`);
     await js(`await change('',()=>{S.queue=Q});await w(200)`); check('a full list has no add button', await js(`return qa('.upn li').length===3&&!q('.upn [data-a=addnext]')`));
-    await js(`await change('',()=>{S.cozy=0});await w(200)`); check('with a slot free it says these come first', await js(`return /These come first/.test(q('.upn').textContent)`));
-    await js(`await change('',()=>{S.queue=[];S.cozy=b});await w(200)`); check('an empty list invites you to add one', await js(`return /Nothing is waiting its turn/.test(q('.upn').textContent)&&q('.upn [data-a=addnext]').textContent==='Add a game'&&!q('.upn ul')`));
+    await js(`await change('',()=>{S.cozy=0});await w(200)`); check('with a slot free it says these come first', await js(`return /These show up first/.test(q('.upn').textContent)`));
+    await js(`await change('',()=>{S.queue=[];S.cozy=b});await w(200)`); check('an empty list invites you to add one', await js(`return /Nothing lined up yet/.test(q('.upn').textContent)&&q('.upn [data-a=addnext]').textContent==='Add a game'&&!q('.upn ul')`));
 
     // 6. the short fade at the bottom of each panel
     await js(`document.documentElement.style.colorScheme='dark';await w(150)`);

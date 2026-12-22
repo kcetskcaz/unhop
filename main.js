@@ -119,7 +119,7 @@ async function watch() {
     const was = !!S.live, r = tick(S, now, Date.now(), id => games.some(g => g.id === id), id => dir && steam.readLog(dir).open.get(id) || 0);
     if (r.started && S.settings.remind) {
       const nx = nextOf(r.started);
-      if (isSlot(S, r.started)) { if (nx) notify('Do this next in ' + name(r.started), nx); }
+      if (isSlot(S, r.started)) { if (nx) notify('Next in ' + name(r.started), nx); }
       else if (S.main) notify(name(r.started) + ' isn’t one of your two games', nextOf(S.main) ? `In ${name(S.main)} you were about to: ${nextOf(S.main)}` : `${name(S.main)} is your main game.`);
     }
     if (r.started || r.stopped) changed(r.stopped && !r.ended ? { say: name(r.stopped) + ' was open for under 2 minutes, so it wasn’t logged' } : undefined);

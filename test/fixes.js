@@ -31,8 +31,8 @@ app.whenReady().then(async () => {
 
     // 2. restarting a game
     await js(`const t=Date.now();await change('',()=>{S.log=[{id:1,g:a,at:t-400*DAY,m:200,did:'old run',next:'Old step'},{id:2,g:a,at:t-3*DAY,m:60,did:'new run',next:'New step'},{id:3,g:a,at:t-DAY,m:90,did:'',next:''}]});A.open(a);await w(200);q('#dlg [data-a=again]').click();await w(200)`);
-    check('it suggests the day your latest run began, and says what that means', await js(`return q('#f-since').value===iso(plus(-3))&&/will count 2h 30m from that day/.test(q('#since-say').textContent)`)); await shot('again');
-    await js(`const i=q('#f-since');i.value=iso(plus(-1));i.dispatchEvent(new Event('input',{bubbles:true}))`); check('another day changes the sum', await js(`return /will count 1h 30m/.test(q('#since-say').textContent)`));
+    check('it suggests the day your latest run began, and says what that means', await js(`return q('#f-since').value===iso(plus(-3))&&/^2h 30m since then will count/.test(q('#since-say').textContent)`)); await shot('again');
+    await js(`const i=q('#f-since');i.value=iso(plus(-1));i.dispatchEvent(new Event('input',{bubbles:true}))`); check('another day changes the sum', await js(`return /^1h 30m since then will count/.test(q('#since-say').textContent)`));
     await js(`q('#f-since').value=iso(plus(-3));q('#dlg form').requestSubmit();await w(400)`); check('progress counts from that day, and hours and notes stay', await js(`return runMin(a)===150&&played(a)===G(a).min+(S.counted[a]||0)&&nextOf(a)==='New step'&&S.log.length===3`));
     await js(`A.open(a);await w(100);q('[data-a=overno]').click();await w(300)`); check('and it can be put back', await js(`return runMin(a)>=600`));
 
@@ -44,7 +44,7 @@ app.whenReady().then(async () => {
 
     // 4. notes
     await js(`location.hash='now';await w(200);A.edit(3);await w(100);q('#f-did').value='Half a thought';q('.shut button').click();await w(200)`);
-    check('closing a note says it isn’t saved, and doesn’t save it', await js(`return !q('#dlg').open&&/not saved yet/i.test(q('#toast').textContent)&&!S.log.find(l=>l.id===3).did`)); await js(`A.edit(3);await w(100)`); check('opening it again brings the words back', await js(`return q('#f-did').value==='Half a thought'`));
+    check('closing a note says it isn’t saved, and doesn’t save it', await js(`return !q('#dlg').open&&/note not saved/i.test(q('#toast').textContent)&&!S.log.find(l=>l.id===3).did`)); await js(`A.edit(3);await w(100)`); check('opening it again brings the words back', await js(`return q('#f-did').value==='Half a thought'`));
     await js(`q('#f-did').value+=' more'`); win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }); win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' }); check('Esc closes it', await until(`!q('#dlg').open`)); await js(`A.edit(3)`); check('Esc keeps them too', await js(`return q('#f-did').value==='Half a thought more'`));
     await js(`A.settings();await w(200);A.edit(3);await w(100)`); check('so does another popup opening over it', await js(`return q('#f-did').value==='Half a thought more'`));
     win.webContents.send('state', { ...await js('return JSON.parse(JSON.stringify(info))'), open: 'week' }); await wait(600); check('your week waits for the note', await js(`return !/^Your week/.test(q('#dt').textContent)&&q('#f-did').value==='Half a thought more'`));

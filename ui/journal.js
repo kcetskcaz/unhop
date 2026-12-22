@@ -48,7 +48,7 @@ function bookList() {
   const said = id => S.live?.g === id ? 'Playing now' : at(id) ? 'Last played ' + onDay(at(id)) : 'Not played yet';
   const card = id => { const nx = nextOf(id), l = L.find(l => l.g === id && hasNote(l)), s = slotOf(id); return `<li><button class="book" data-a="book" data-id="${id}"><span class="pic">${pic(id)}</span><span><strong>${esc(G(id).t)}${s ? ` <span class="tag ${s}">${s === 'main' ? 'Main game' : 'Cozy game'}</span>` : ' ' + endTag(id)}</strong>${nx ? `<span class="nx">Next: ${esc(nx)}</span>` : l?.did ? `<span class="nx">${esc(l.did)}</span>` : '<span class="soft">No notes yet</span>'}<span class="soft">${said(id)}${x(id).notes ? `, ${x(id).notes} ${x(id).notes === 1 ? 'note' : 'notes'}` : ''}${farText(id) ? ', ' + farText(id) : ''}</span></span></button></li>`; };
   const slim = id => `<li><button class="book slim" data-a="book" data-id="${id}"><span class="pic">${pic(id)}</span><span><strong>${esc(G(id).t)}</strong><span class="soft">${endWord(id) ? `<b>${endWord(id)}</b>, ${said(id)[0].toLowerCase() + said(id).slice(1)}` : said(id)}</span></span></button></li>`;
-  if (!ids.length) return '<p class="mute">Your sessions and notes will collect here. Play a Steam game while Unhop is running, or log one by hand.</p>';
+  if (!ids.length) return '<p class="mute">Your sessions and notes will show up here. Play a Steam game while Unhop is running, or log one by hand.</p>';
   return `${mine.length ? `<section class="shelfed"><h2>Playing</h2><ul class="books">${mine.map(card).join('')}</ul></section>` : ''}${noted.length ? `<section class="shelfed"><h2>Other games with notes</h2><ul class="books">${noted.map(card).join('')}</ul></section>` : ''}${rest.length ? `<section class="shelfed"><h2>No notes yet</h2><ul class="books small">${rest.map(slim).join('')}</ul></section>` : ''}`;
 }
 
@@ -80,7 +80,7 @@ function weekName(at) {
   return n === 0 ? 'This week' : n === 1 ? 'Last week' : `${fmt(a)} to ${a.getMonth() === b.getMonth() ? b.getDate() : fmt(b)}${y}`;
 }
 function timeline() {
-  const W = byWeek(logs().filter(l => !J.noted || hasNote(l))); if (!W.length && !S.live) return `<p class="mute">${J.noted ? 'No notes yet. They’ll appear here once you write some.' : 'Your sessions will collect here. Play a Steam game while Unhop is running, or log one by hand.'}</p>`;
+  const W = byWeek(logs().filter(l => !J.noted || hasNote(l))); if (!W.length && !S.live) return `<p class="mute">${J.noted ? 'No notes yet.' : 'Your sessions will show up here. Play a Steam game while Unhop is running, or log one by hand.'}</p>`;
   const row = r => { const n = r.list.filter(hasNote), t = `<button class="gname" data-a="book" data-id="${r.g}">${esc(G(r.g).t)}</button><time>${dur(r.m)}</time>`, one = r.list.length === 1;
     const all = one ? '' : `<details><summary>Show ${several(r.list.length)}</summary><ul class="slims">${r.list.map(l => `<li><span>${clockTime(l.at)}</span><time>${dur(l.m)}</time>${editBtn(l)}</li>`).join('')}</ul></details>`;
     return `<li class="${n.length ? 'full' : ''}"><div class="pic">${pic(r.g)}</div><div><div class="top">${t}${n.length && !one ? '' : editBtn(r.list[0])}</div>${n.map(l => noteText(l)).join('')}${all}</div></li>`; };

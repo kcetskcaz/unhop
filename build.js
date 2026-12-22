@@ -11,7 +11,8 @@ const { name, productName, version, main } = require('./package.json');
 fs.writeFileSync(path.join(res, 'package.json'), JSON.stringify({ name, productName, version, main }));
 console.log(require('node:child_process').execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'tools', 'set-icon.ps1'), '-Exe', path.join(out, 'Unhop.exe'), '-Ico', path.join(__dirname, 'ui', 'unhop.ico')], { encoding: 'utf8' }).trim());
 if (fs.existsSync(done)) {
-  fs.rmSync(old, { recursive: true, force: true });
-  try { fs.renameSync(done, old); } catch { console.error('Unhop is running, so the new version is waiting in ' + out + '. Quit Unhop from the tray and build again.'); process.exit(1); }
+  const aside = path.join(apps, 'Unhop replaced'); // the last version is only let go once this one has really moved
+  try { fs.renameSync(done, aside); } catch { console.error('Unhop is running, so the new version is waiting in ' + out + '. Quit Unhop from the tray and build again.'); process.exit(1); }
+  fs.rmSync(old, { recursive: true, force: true }); fs.renameSync(aside, old);
 }
 fs.renameSync(out, done); console.log('Built ' + path.join(done, 'Unhop.exe'));
