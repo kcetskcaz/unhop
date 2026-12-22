@@ -67,6 +67,16 @@ Unhop is plain JavaScript on Electron.
 npm run test:all -- extras fixes
 ```
 
+GitHub runs `npm test` on every push. It has no Steam, so run `test:all` on your own PC before a release.
+
+### Making a release
+
+1. In GitHub Desktop, open History, right-click the commit and choose Create Tag. Name it with a `v` and three numbers, like `v0.3.0`.
+2. Click Push origin.
+3. GitHub builds Unhop, checks that it opens and saves it as a draft on the repo's Releases page. Read it over there and publish it when you're happy with it.
+
+The release gets its version number from the tag, so you don't need to change `package.json` first. Builds you make yourself still use the number in `package.json`.
+
 Some things that are hard to tell from the code:
 
 - Unhop checks which Steam game is running every 3 seconds. It gets anything it missed from Steam's log, and falls back on Steam's playtime totals.
