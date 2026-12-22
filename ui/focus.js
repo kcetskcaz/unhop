@@ -15,9 +15,9 @@ function focusWeek(log, picks, from, to) {
   const L = log.filter(l => l.at >= from && l.at < to), P = settled(picks), by = {}; let tot = 0;
   for (const l of L) { by[l.g] = (by[l.g] || 0) + l.m; tot += l.m; }
   const real = P.length > 0 && to > P[0].at, top = Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 2).map(e => Number(e[0]));
-  const other = {}, mine = {}, role = {}; let focus = 0; // mine: minutes for each game that counted; role: what it was to you
-  for (const l of L) { const k = real ? roleOf(P, l) : top.includes(l.g) ? 'top' : ''; if (k) { focus += l.m; mine[l.g] = (mine[l.g] || 0) + l.m; role[l.g] = k; } else other[l.g] = (other[l.g] || 0) + l.m; }
-  return { from, tot, focus, real, other, mine, role, score: tot ? Math.round(focus / tot * 100) : null };
+  const other = {}, mine = {}, role = {}, split = { main: 0, cozy: 0 }; let focus = 0; // mine: minutes for each game that counted; role: what it was to you; split: minutes as main and as cozy, once the history begins
+  for (const l of L) { const k = real ? roleOf(P, l) : top.includes(l.g) ? 'top' : ''; if (k) { focus += l.m; if (k in split) split[k] += l.m; mine[l.g] = (mine[l.g] || 0) + l.m; role[l.g] = k; } else other[l.g] = (other[l.g] || 0) + l.m; }
+  return { from, tot, focus, real, other, mine, role, split, score: tot ? Math.round(focus / tot * 100) : null };
 }
 // When a game stopped being your main or cozy game, or 0 if it still is
 function leftAt(P, g, k) { let i = -1; P.forEach((p, j) => { if (p[k] === g) i = j; }); return P[i + 1]?.at || 0; }
