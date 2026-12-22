@@ -1,7 +1,7 @@
 'use strict';
 // The backlog: every game you want to play, in your order. The first three are Up next.
 const arrow = (a, id, d, say, off) => `<button class="icon" data-a="${a}" data-id="${id}" aria-label="${say}" title="${say}" ${off ? 'disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></button>`;
-const moves = (id, i, n) => `<div class="mv">${i > 2 ? arrow('top', id, 'M6 5h12M6 18l6-7 6 7', 'Move to the top') : ''}${arrow('up', id, 'M6 15l6-6 6 6', 'Move up', !i)}${arrow('down', id, 'M6 9l6 6 6-6', 'Move down', i === n - 1)}</div>`;
+const moves = (id, i, n) => `<div class="mv">${i > 2 ? arrow('top', id, 'M6 5h12M6 18l6-7 6 7', 'Move to the top') : ''}${arrow('up', id, 'M6 15l6-6 6 6', 'Move up', !i)}${arrow('down', id, 'M6 9l6 6 6-6', 'Move down', i === n - 1)}${i < 3 ? `<button class="btn text" data-a="unqueue" data-id="${id}" aria-label="Take out ${esc(G(id).t)}">Take out</button>` : ''}</div>`;
 // How far you're taking a game: your own length or choice if you've set one, otherwise the story. The time left and the start dates both use it.
 const planOf = id => { const L = aims(id); return L.find(x => x.k === (M(id).len ? 'own' : M(id).kind)) || L.find(x => x.k === 'h') || L[0]; };
 const planLeft = id => Math.max(0, planOf(id)?.left || 0);
@@ -22,13 +22,13 @@ function starts(ids) {
 function backlogList(L) {
   const ids = S.queue.filter(id => byId.has(id)), show = new Set(L.map(g => g.id)), D = starts(ids.slice(0, 3)), n = ids.length, pics = id => `<button class="pic" data-a="open" data-id="${id}" aria-label="${esc(G(id).t)} details">${pic(id)}</button>`;
   const top = ids.slice(0, 3).filter(id => show.has(id)), rest = ids.slice(3).filter(id => show.has(id));
-  return `${top.length ? `<h2>Up next</h2><ul class="soon">${top.map(id => { const i = ids.indexOf(id); return `<li>${pics(id)}<div><h3>${esc(G(id).t)}</h3><p class="mute">${backlogSay(G(id))}</p>${D[i] ? `<p class="mute">${+D[i] <= +day0() ? 'You could start now' : `You’d start around ${until(D[i])}`}</p>` : ''}${moves(id, i, n)}</div></li>`; }).join('')}</ul>` : ''}${rest.length ? `<h2 style="margin-bottom:14px">After that</h2><ul class="later">${rest.map(id => { const i = ids.indexOf(id); return `<li><b>${i + 1}</b>${pics(id)}<div><h3>${esc(G(id).t)}</h3><p class="mute">${backlogSay(G(id))}</p></div>${moves(id, i, n)}<button class="btn text" data-a="unqueue" data-id="${id}">Take out</button></li>`; }).join('')}</ul>` : ''}`;
+  return `${top.length ? `<h2>Up next</h2><ul class="soon">${top.map(id => { const i = ids.indexOf(id); return `<li draggable="true" data-drag="${id}">${pics(id)}<div><h3>${esc(G(id).t)}</h3><p class="mute">${backlogSay(G(id))}</p>${D[i] ? `<p class="mute">${+D[i] <= +day0() ? 'You could start now' : `You’d start around ${until(D[i])}`}</p>` : ''}${moves(id, i, n)}</div></li>`; }).join('')}</ul>` : ''}${rest.length ? `<h2 style="margin-bottom:14px">After that</h2><ul class="later">${rest.map(id => { const i = ids.indexOf(id); return `<li draggable="true" data-drag="${id}"><b>${i + 1}</b>${pics(id)}<div><h3>${esc(G(id).t)}</h3><p class="mute">${backlogSay(G(id))}</p></div>${moves(id, i, n)}<button class="btn text" data-a="unqueue" data-id="${id}">Take out</button></li>`; }).join('')}</ul>` : ''}`;
 }
 function hiddenShelf(L) {
   const part = (t, say, X) => X.length ? `<div class="year"><h2>${t}</h2><p class="mute">${say}</p><div class="shelf">${X.map(g => card(g)).join('')}</div></div>` : '';
   return part('Hidden for now', 'These don’t show in All, and Unhop won’t suggest them. Hiding a game doesn’t affect what else it suggests.', L.filter(g => status(g) === 'aside')) + part('Not for me', 'Unhop suggests fewer games like these.', L.filter(g => status(g) === 'done'));
 }
-const filterNote = () => filter === 'queue' ? `<div class="head"><p class="mute">${S.queue.length ? `${S.queue.length} ${S.queue.length === 1 ? 'game' : 'games'}, in the order you want to play them` : ''}</p><button class="btn go" data-a="addnext">Add a game</button></div>` : filter === 'all' && piles().some(p => p.L.length) ? '<div class="head"><p class="mute">Seeing games you won’t get to?</p><button class="btn" data-a="tidy">Hide old games</button></div>' : '';
+const filterNote = () => filter === 'queue' ? `<div class="head"><p class="mute">${S.queue.length ? `${S.queue.length} ${S.queue.length === 1 ? 'game' : 'games'}, in the order you want to play them${S.queue.length > 1 ? '. Drag to reorder.' : ''}` : ''}</p><button class="btn go" data-a="addnext">Add a game</button></div>` : filter === 'all' && piles().some(p => p.L.length) ? '<div class="head"><p class="mute">Seeing games you won’t get to?</p><button class="btn" data-a="tidy">Hide old games</button></div>' : '';
 // Groups of games you probably won't get to. Each game is only in the first group it fits.
 function piles() {
   const seen = new Set(), F = [['old', 'Not played in five years', 'Based on the day you last played', g => g.last && Date.now() - g.last * 1000 > 5 * 365 * DAY], ['multi', 'Mostly multiplayer', 'A guess from Steam’s tags', versus], ['open', 'No real ending', 'A guess from Steam’s tags', noEnd]];
@@ -44,6 +44,16 @@ function whatsNext(was, undo) {
   ask(`<div class="sheet picknext"><div><p class="mute">${st === 'finished' ? 'You finished' : st === 'done' ? 'You dropped' : 'You parked'} ${esc(brief(was))}. <button class="to" data-a="undonext">Undo</button></p><h2 id="dt" style="margin-top:6px">Next is ${esc(brief(id))}. Still want to play it?</h2></div><div class="nextup"><div class="pic">${pic(id)}</div><div><h3>${esc(G(id).t)}</h3><p class="mute">${backlogSay(G(id))}</p><div class="row"><button class="btn go" data-a="pick" data-id="${id}" data-k="main">Make it my main game</button></div></div></div>${part('Next in your backlog', ids.slice(1, 3).map(G))}${part('Close to finishing', N)}<div class="row"><button class="btn" data-a="choose" data-id="main">Choose something else</button><button class="btn text" data-a="close">Decide later</button></div></div>`);
 }
 const shift = (id, to) => change('', () => { const Q = S.queue, i = Q.indexOf(num(id)), j = to(i); if (i < 0 || j < 0 || j >= Q.length) return; Q.splice(j, 0, Q.splice(i, 1)[0]); });
+// Dragging a game onto another puts it in that one's place. The arrows do the same from the keyboard.
+let drag = 0;
+const dropOn = e => { const li = drag && e.target.closest?.('[data-drag]'), id = li ? num(li.dataset.drag) : 0; return id && id !== drag ? { li, to: S.queue.indexOf(id) } : null; };
+const unmark = () => document.querySelectorAll('[data-drag]').forEach(x => x.classList.remove('before', 'after'));
+if (typeof document !== 'undefined') {
+  document.addEventListener('dragstart', e => { const li = e.target.closest?.('[data-drag]'); if (!li) return; drag = num(li.dataset.drag); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', G(drag).t); li.classList.add('held'); });
+  document.addEventListener('dragover', e => { unmark(); const d = dropOn(e); if (!d) return; e.preventDefault(); d.li.classList.add(S.queue.indexOf(drag) < d.to ? 'after' : 'before'); });
+  document.addEventListener('drop', e => { const d = dropOn(e); if (!d) return; e.preventDefault(); shift(drag, () => d.to); });
+  document.addEventListener('dragend', () => { drag = 0; unmark(); document.querySelector('.held')?.classList.remove('held'); });
+}
 const backlogActions = {
   up(id) { shift(id, i => i - 1); }, down(id) { shift(id, i => i + 1); }, top(id) { shift(id, () => 0); },
   seebacklog() { filter = 'queue'; location.hash = 'library'; },
