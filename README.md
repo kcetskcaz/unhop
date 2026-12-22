@@ -10,6 +10,12 @@ I made unhop to organize that backlog, keep me focused on a couple games at a ti
 
 It also has a journal, upcoming releases and stats.
 
+<p>
+  <a href="docs/journal.png"><img src="docs/journal.png" width="32%" alt="The journal, with notes on what I did and what to do next"></a>
+  <a href="docs/backlog.png"><img src="docs/backlog.png" width="32%" alt="The backlog, with the next three games at the top"></a>
+  <a href="docs/stats.png"><img src="docs/stats.png" width="32%" alt="The stats page, with a focus score for each week"></a>
+</p>
+
 ## Install
 
 You need Windows and Steam. Run the `Unhop-Setup` exe from [Releases](https://github.com/kcetskcaz/unhop/releases). It isn't signed, so Windows might warn you.
