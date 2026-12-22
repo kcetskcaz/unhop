@@ -55,7 +55,7 @@ async function refreshStory() {
 }
 
 /* Saved data: written to a temporary file first, with one backup kept */
-function whole(s) { return { ...fresh(), ...s, settings: { ...fresh().settings, ...s.settings } }; } // fills in anything added since it was saved
+function whole(s) { return { ...fresh(), ...s, settings: { ...fresh().settings, setup: false, tips: [], ...s.settings } }; } // fills in anything added since it was saved. Setup and tips are only for new users
 function load() {
   let lost = false;
   for (const f of [FILE, FILE + '.bak']) {
@@ -184,11 +184,12 @@ ipcMain.handle('save', (_, next) => {
   if (!next || next.v !== 1 || next.rev !== S.rev) return view();
   S = { ...next, live: S.live, seen: S.seen, counted: S.counted, histTo: S.histTo, lastSync: S.lastSync, demos: S.demos, picks: S.picks, weekTold: S.weekTold, backupAt: S.backupAt, backupErr: S.backupErr, settings: { ...next.settings, backupDir: S.settings.backupDir }, rev: S.rev + 1 };
   const p = S.picks.at(-1), q = S.picks.at(-2), same = x => x && x.main === S.main && x.cozy === S.cozy;
-  if (same(q) && !same(p) && Date.now() - p.at < 30e3) S.picks.pop(); // put straight back, as with Undo
+  if (S.settings.setup && S.picks.length === 1 && !same(p) && Date.now() - p.at < 36e5) Object.assign(p, { at: Date.now(), main: S.main, cozy: S.cozy }); // still choosing in setup, so changing your mind isn't a hop
+  else if (same(q) && !same(p) && Date.now() - p.at < 30e3) S.picks.pop(); // put straight back, as with Undo
   else if (p ? !same(p) : S.main || S.cozy) S.picks.push({ at: Date.now(), main: S.main, cozy: S.cozy, ...(p?.main && p.main !== S.main && S.meta[p.main]?.st === 'finished' ? { done: true } : {}) });
   save(); clearTimeout(soon); soon = setTimeout(keepCopy, Number(process.env.UNHOP_SOON) || 10e3); return view();
 });
-ipcMain.handle('sync', () => { sync(); return view(); });
+ipcMain.handle('sync', async () => { dir ||= await steam.findSteam(); sync(); return view(); }); // Steam may have been installed since Unhop opened
 ipcMain.handle('play', (_, id) => games.some(g => g.id === id) && shell.openExternal('steam://rungameid/' + Number(id)));
 ipcMain.handle('login', (_, on) => { app.setLoginItemSettings({ openAtLogin: !!on, args: app.isPackaged ? ['--hidden'] : [app.getAppPath(), '--hidden'] }); return view(); });
 ipcMain.handle('connect', async (_, k) => {

@@ -1,5 +1,5 @@
 // Runs the real app against the real Steam library with throwaway save data, clicks through it, and takes pictures.
-//   $env:UNHOP_DATA = <empty folder>; npx electron test/smoke.js
+//   $env:UNHOP_DATA = <a folder holding only unhop.json, with {"v":1} in it to skip setup>; npx electron test/smoke.js
 const { app, BrowserWindow, nativeTheme } = require('electron'), fs = require('node:fs'), path = require('node:path');
 const out = process.env.UNHOP_DATA; if (!out) { console.error('Set UNHOP_DATA first'); process.exit(1); }
 const steam = require('../lib/steam'); let fake = 0, speed = 1; const real = Date.now, t0 = real(); Date.now = () => t0 + (real() - t0) * speed; steam.runningApp = async () => fake; // pretend games open and close
