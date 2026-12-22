@@ -612,7 +612,7 @@ const A = {
       + sw('s-week', 'Sunday check-in', 'A look back at your week, from Sunday evening through Monday.', s.week);
     const library = (fam === 0 ? '' : sw('s-family', 'Include family library games', fam === null ? 'Unhop can’t tell which games are your family’s right now, so all of them are included.' : `${fam} ${fam === 1 ? 'game belongs' : 'games belong'} only to others in your Steam family. When this is off, you’ll still see any you’ve played or picked.`, fam === null || s.family, { off: fam === null }))
       + `<div class="item"><div><h4>Completion times</h4><p>${info.igdb ? `Connected to IGDB. Times found for ${games.filter(g => !g.own && kind(g.id)).length} of ${inSteam()} games.` : 'Connect IGDB to fill in how long each game takes.'}</p></div><div class="row">${info.igdb ? '<button class="btn" data-a="unigdb">Disconnect IGDB</button>' : '<button class="btn" data-a="igdb">Connect IGDB</button>'}</div></div>`;
-    ask(`<div class="sheet prefs"><h2 id="dt">Settings</h2><div>${group('Appearance', look)}${group('Notes and reminders', notes)}${group('Library', library)}</div><div>${group('Startup and backups', sw('s-login', 'Start with Windows', 'Sits in the tray and logs games as you play.', info.login) + `<div class="item">${backupBox()}</div>`)}${group('Keyboard shortcuts', '<dl class="keys"><dt><kbd>1</kbd> to <kbd>5</kbd></dt><dd>Switch tabs</dd><dt><kbd>N</kbd></dt><dd>Write a note for the game you’re playing, or your main game</dd></dl>')}${group('About', `<div class="item" id="about"><div><h4>Version ${esc(info.version)}</h4><p>Your notes and sessions are saved in ${esc(info.home)}</p></div><div class="row"><button class="btn" data-a="setupagain">Show setup and tips again</button></div>${info.update.can ? '<div id="update" role="status" tabindex="-1"></div>' : ''}</div>` + (info.update.can ? sw('s-updates', 'Get updates automatically', 'Unhop looks for new versions on GitHub and downloads them. You choose when to install.', s.updates) : ''))}</div></div>`); showUpdate();
+    ask(`<div class="sheet prefs"><h2 id="dt">Settings</h2><div>${group('Appearance', look)}${group('Notes and reminders', notes)}${group('Library', library)}</div><div>${group('Startup and backups', sw('s-login', 'Start with Windows', 'Sits in the tray and logs games as you play.', info.login) + `<div class="item">${backupBox()}</div>`)}${group('About', `<div class="item" id="about"><div><h4>Version ${esc(info.version)}</h4><p>Your notes and sessions are saved in ${esc(info.home)}</p></div><div class="row"><button class="btn" data-a="setupagain">Show setup and tips again</button></div>${info.update.can ? '<div id="update" role="status" tabindex="-1"></div>' : ''}</div>` + (info.update.can ? sw('s-updates', 'Get updates automatically', 'Unhop looks for new versions on GitHub and downloads them. You choose when to install.', s.updates) : ''))}</div></div>`); showUpdate();
   }
 };
 $('#dlg').addEventListener('cancel', stash); addEventListener('pagehide', stash); // Esc, and Unhop itself closing
@@ -658,13 +658,6 @@ document.addEventListener('submit', async e => {
 });
 addEventListener('hashchange', () => draw(1));
 let sized; addEventListener('resize', () => { clearTimeout(sized); sized = setTimeout(() => { if (S && view === 'releases') $('#planroad').innerHTML = planRoad(finish()); }, 150); });
-// 1 to 5 switch tabs and N writes a note, unless you're typing or a popup is open.
-document.addEventListener('keydown', e => {
-  if (!S || e.ctrlKey || e.altKey || e.metaKey || e.repeat || $('#dlg').open || e.target.closest?.('input,textarea,select')) return;
-  const tab = ['now', 'journal', 'library', 'releases', 'stats']['12345'.indexOf(e.key)];
-  if (tab) { e.preventDefault(); location.hash = tab; }
-  else if (e.key.toLowerCase() === 'n' && (S.live || S.main)) { e.preventDefault(); S.live ? A.jot() : A.note(S.main); }
-});
 document.querySelector('.tabs').addEventListener('click', e => { if (e.target.closest('[aria-current]')) { e.preventDefault(); if (view === 'journal' && J.book) { J.book = 0; draw(); } scrollTo(0, 0); } }); // the tab you're on goes back to the top
 unhop.onState(v => {
   const rev = S?.rev; take(v); if (v.S.rev !== rev && Number($('#toast').dataset.rev || -1) !== v.S.rev) $('#toast').hidden = true; // Undo must not erase a session logged since
