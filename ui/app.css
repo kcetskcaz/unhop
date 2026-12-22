@@ -162,8 +162,8 @@ body{padding-bottom:78px}.bar{height:58px}
 .slot::before{inset:22% 0 0;background:linear-gradient(transparent,var(--d) 78%)}
 .who{text-shadow:0 1px 10px var(--d)}.who span{text-shadow:none}
 /* Only the bottom 48px of each game panel fades into the page, so the art keeps its full height. It sits under the text and buttons.
-   Dark mode only: fading a dark panel to white would wash out the white text on its buttons. */
-.slot:not(.empty)::after{content:"";position:absolute;inset:auto 0 0;height:48px;z-index:-1;background:linear-gradient(transparent,light-dark(transparent,var(--bg)));pointer-events:none}
+   The bottom padding keeps the buttons above the fade, which would wash out their white text in light mode. */
+.slot{padding-bottom:60px}.slot:not(.empty)::after{content:"";position:absolute;inset:auto 0 0;height:48px;z-index:-1;background:linear-gradient(transparent,var(--bg));pointer-events:none}
 .top-art{-webkit-mask-image:linear-gradient(#000 65%,transparent);mask-image:linear-gradient(#000 65%,transparent)}
 .slot.empty{justify-content:end;background:var(--panel);color:var(--ink);gap:20px}.slot.empty::before{display:none}
 .slot.empty p{max-width:46ch;color:var(--soft);margin:10px 0 20px}
@@ -226,7 +226,7 @@ body{padding-bottom:78px}.bar{height:58px}
 details summary{cursor:pointer;font-weight:600;color:var(--soft);min-height:44px;display:flex;align-items:center}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:start;padding:8px 12px 8px 0;border-top:1px solid var(--line);font-size:15px}
 @media(max-width:680px){.bars li:nth-last-child(even) small{display:none}}
 /* the other stats */
-:root{--c1:light-dark(#0b7f78,#5ccfc3);--c2:light-dark(#868d97,#656c77);--c3:light-dark(#7fbfba,#2f7a73)}
+:root{--c1:var(--main-mark);--c2:light-dark(#868d97,#656c77);--c3:light-dark(#f2b3a4,#8a4a3b)}
 .two.even{grid-template-columns:repeat(2,minmax(0,1fr))}.wrap+.wrap{padding-top:0}.big{font:600 21px/1.25 var(--display);margin-bottom:6px;text-wrap:balance}.sub{font-size:17px;margin:24px 0 12px}
 .hops{margin-top:20px}.hops .off .pic,.hops .off h3{opacity:.45}
 .rows{display:grid;gap:8px}.rows li{display:grid;grid-template-columns:130px minmax(0,1fr) 62px;gap:12px;align-items:center;font-size:15px}.rows div{height:16px;background:var(--panel);border-radius:0 4px 4px 0}.rows b{display:block;height:100%;border-radius:0 4px 4px 0}.rows em{font-style:normal;font-weight:600;font-variant-numeric:tabular-nums}
@@ -326,8 +326,6 @@ dialog:has(.prefs){width:min(940px,calc(100vw - 24px))}
 .sw input::before{content:"";position:absolute;inset:3px auto 3px 3px;width:20px;border-radius:10px;background:#fff;transition:transform .15s}
 .sw input:checked{background:var(--main-mark)}.sw input:checked::before{transform:translateX(18px);background:var(--on)}
 @media(forced-colors:active){.sw input{border:1px solid}.sw input::before{background:ButtonText}.sw input:checked::before{background:Highlight}}
-.keys{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 14px;margin:0;align-items:baseline}.keys dd{margin:0;color:var(--soft);font-size:14px}.keys dt{font-size:14px;color:var(--soft);white-space:nowrap}
-kbd{display:inline-block;min-width:26px;padding:1px 7px;border-radius:6px;background:var(--lift);color:var(--ink);font:600 14px/1.6 Figtree,sans-serif;text-align:center}
 /* theme: three choices side by side */
 .seg{display:grid;grid-template-columns:repeat(3,auto);gap:4px;padding:4px;border-radius:12px;background:var(--lift)}
 .seg label{position:relative;display:grid;place-items:center;min-height:40px;padding:0 10px;border-radius:9px;color:var(--soft);cursor:pointer;text-align:center}

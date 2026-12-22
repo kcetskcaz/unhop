@@ -130,10 +130,10 @@ test('one joke tag far down the list does not count', () => { assert.ok(isCozy([
 const { focusWeek } = require('../ui/focus'), { suggest } = require('../ui/suggest');
 test('focus judges each session by your two games at the time', () => {
   const picks = [{ at: 100, main: 1, cozy: 2 }, { at: 200, main: 3, cozy: 2 }], log = [{ g: 1, at: 150, m: 60 }, { g: 1, at: 250, m: 60 }, { g: 2, at: 260, m: 60 }, { g: 3, at: 270, m: 60 }];
-  const w = focusWeek(log, picks, 0, 300); assert.equal(w.score, 75); assert.ok(w.real); assert.deepEqual(w.other, { 1: 60 });
+  const w = focusWeek(log, picks, 0, 300); assert.equal(w.score, 75); assert.ok(w.real); assert.deepEqual(w.other, { 1: 60 }); assert.equal(w.split.main + w.split.cozy, w.focus);
 });
 test('weeks before your picks are estimated from the top two, and empty weeks have no score', () => {
-  const log = [1, 2, 3].map(g => ({ g, at: 10, m: g * 10 })), w = focusWeek(log, [{ at: 100, main: 1, cozy: 0 }], 0, 50); assert.ok(!w.real); assert.equal(w.score, 83); assert.equal(focusWeek([], [], 0, 50).score, null);
+  const log = [1, 2, 3].map(g => ({ g, at: 10, m: g * 10 })), w = focusWeek(log, [{ at: 100, main: 1, cozy: 0 }], 0, 50); assert.ok(!w.real); assert.equal(w.score, 83); assert.deepEqual(w.split, { main: 0, cozy: 0 }); assert.equal(focusWeek([], [], 0, 50).score, null);
 });
 test('suggestions favor games like the ones you stuck with, and never compare a game with itself', () => {
   const g = (id, tags, min = 0) => ({ id, t: 'g' + id, tags, min }), liked = [g(1, [10, 11, 12], 3000), g(2, [10, 11, 13], 1200)], passed = [g(3, [20, 21], 60)], pool = [g(4, [20, 21]), g(5, [10, 11]), g(6, [30]), liked[0]];
@@ -283,7 +283,7 @@ test('milestones carry the time each was earned, and nothing for ones you lack',
 test('a pick changed within five minutes is ignored, the first one never is, and a game made your main while playing it counts', () => {
   const F = require('../ui/focus'), H = 36e5, P = [{ at: 10 * H, main: 1, cozy: 9 }, { at: 10 * H + 6e4, main: 2, cozy: 9 }, { at: 18 * H, main: 4, cozy: 9 }, { at: 18 * H + 6e4, main: 2, cozy: 9 }, { at: 20 * H, main: 3, cozy: 9 }];
   const f = F.focusWeek([{ g: 1, at: 2 * H, m: 50 }, { g: 2, at: 9.8 * H, m: 100 }, { g: 9, at: 12 * H, m: 50 }, { g: 3, at: 15 * H, m: 10 }, { g: 4, at: 18 * H, m: 5 }], P, 0, 48 * H);
-  assert.deepEqual([f.mine, f.other, f.role], [{ 1: 50, 2: 100, 9: 50 }, { 3: 10, 4: 5 }, { 1: 'main', 2: 'main', 9: 'cozy' }]); const S = F.settled(P); assert.deepEqual([F.leftAt(S, 1, 'main'), F.leftAt(S, 2, 'main'), F.leftAt(S, 3, 'main'), F.leftAt(S, 9, 'cozy')], [10 * H + 6e4, 20 * H, 0, 0]);
+  assert.deepEqual([f.mine, f.other, f.role], [{ 1: 50, 2: 100, 9: 50 }, { 3: 10, 4: 5 }, { 1: 'main', 2: 'main', 9: 'cozy' }]); assert.deepEqual(f.split, { main: 150, cozy: 50 }); const S = F.settled(P); assert.deepEqual([F.leftAt(S, 1, 'main'), F.leftAt(S, 2, 'main'), F.leftAt(S, 3, 'main'), F.leftAt(S, 9, 'cozy')], [10 * H + 6e4, 20 * H, 0, 0]);
 });
 test('updates compare versions by number', () => {
   const { newer } = require('../lib/update'); assert.ok(newer('0.3.10', '0.3.9')); assert.ok(newer('v1.0.0', '0.9.9')); assert.ok(!newer('0.3.0', '0.3.0')); assert.ok(!newer('0.2.9', '0.3.0')); assert.ok(!newer('nonsense', '0.3.0'));

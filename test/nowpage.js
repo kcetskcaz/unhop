@@ -73,7 +73,7 @@ app.whenReady().then(async () => {
     await js(`scrollTo(0,0);A.open(a);await w(300)`);
     check('the popup art fades out at its bottom edge', await js(`const t=q('#dlg .top-art'),m=t&&getComputedStyle(t);return q('#dlg').open&&!!t&&/linear-gradient/.test(m.maskImage||m.webkitMaskImage)`)); await js(`q('#dlg').close()`);
     await js(`document.documentElement.style.colorScheme='light';await w(150)`);
-    check('light mode: no fade, so the white text on the buttons stays readable', await js(`return qa('.slot:not(.empty)').every(s=>getComputedStyle(s,'::after').backgroundImage.endsWith('rgba(0, 0, 0, 0))'))`));
+    check('light mode: the same fade, to white', await js(`return qa('.slot:not(.empty)').every(s=>{const f=getComputedStyle(s,'::after');return f.height==='48px'&&f.backgroundImage.endsWith('rgb(255, 255, 255))')})`)); check('and it stays below the buttons, so their white text is readable', await js(`return qa('.slot:not(.empty) .btn').every(b=>b.getBoundingClientRect().bottom<=b.closest('.slot').getBoundingClientRect().bottom-48)`));
     await js(`document.documentElement.style.colorScheme=''`);
 
     // narrow window

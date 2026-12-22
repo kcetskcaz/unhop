@@ -33,6 +33,7 @@ app.whenReady().then(async () => {
     const at = await js(`scrollTo(0,0);const b=q('#focus .bars:not(.pair) li:nth-child(10)').getBoundingClientRect();return [Math.round(b.x+b.width/2),Math.round(b.y+b.height/2)]`); win.webContents.sendInputEvent({ type: 'mouseMove', x: at[0], y: at[1] }); await wait(300);
     check('pointing at a week shows its details', await js(`const on=()=>getComputedStyle(q('#focus .bars:not(.pair) li:nth-child(10) .tip')).display==='block';for(let i=0;i<30&&!on();i++)await w(100);return on()`)); await shot('hover');
     check('the score matches the sessions', await js(`const fw=focusWeeks(1)[0],L=S.log.filter(l=>l.at>=+plus(-6)),t=L.reduce((x,l)=>x+l.m,0);return fw.tot===t&&parseInt(q('.run h1').textContent)===fw.score`));
+    check('main and cozy add up to the time in your two games', await js(`return focusWeeks(12).every(w=>!w.real||w.split.main+w.split.cozy===w.focus)`));
     await js(`q('[data-a=weeks][data-id="52"]').click();await w(200)`); check('a year of weeks', await js(`return document.querySelectorAll('#focus .bars:not(.pair) li').length===52`)); await shot('year');
     win.setSize(600, 800); await wait(400); check('no sideways scroll when narrow', await js('return document.documentElement.scrollWidth<=innerWidth')); await shot('narrow'); nativeTheme.themeSource = 'light'; win.setSize(1320, 880); await js(`q('[data-a=weeks][data-id="12"]').click()`); await shot('light');
     check('saved to disk', JSON.parse(fs.readFileSync(path.join(out, 'unhop.json'), 'utf8')).picks.length >= 2);

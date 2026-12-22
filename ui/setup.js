@@ -2,7 +2,7 @@
 // First-run setup: your main game, a cozy one, then how notes work. After it, Library and Stats each show one tip until you press Got it.
 // S.settings.setup and S.settings.tips say what's still to show. Anyone with saved data from before this existed sees neither.
 let su = null; // while setup is open: the step, the games picked so far, the two you had when it opened, and away while its suggestions are showing
-const TIPS = { library: 'Point at a cover to mark a game finished or not for you. Open it to add it to your backlog.', stats: 'A hop is when you swap your main game for another before you finish it.' };
+const TIPS = { library: 'Hover over a game to mark it finished or not for you. Open it to add it to your backlog.', stats: 'A hop is when you swap your main game for another before you finish it.' };
 const tip = k => S.settings.tips.includes(k) ? `<div class="tipbar" role="note"><p>${TIPS[k]}</p><button class="btn" data-a="gotit" data-id="${k}">Got it</button></div>` : '';
 
 // Up to ten covers, last played first. Your main game is one to finish, so games with no ending and cozy ones only show when there's room or you search.

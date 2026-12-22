@@ -15,7 +15,7 @@ app.whenReady().then(async () => {
     const saved = () => JSON.parse(fs.readFileSync(path.join(out, 'unhop.json'), 'utf8')).settings;
     // two games from a pretend Steam family, kept through every save
     await js(`await change('',()=>{S.log=[{id:1,g:5,at:Date.now()-36e5,m:40,did:'x',next:''}]});const keep=take;window.fam=2;window.take=v=>{keep(v);info.family=fam};info.family=fam;A.settings();await w(200)`);
-    check('six groups, in order', await js(`return qa('.prefs h3').map(x=>x.textContent).join()==='Appearance,Notes and reminders,Library,Startup and backups,Keyboard shortcuts,About'`));
+    check('five groups, in order', await js(`return qa('.prefs h3').map(x=>x.textContent).join()==='Appearance,Notes and reminders,Library,Startup and backups,About'`));
     check('About has the version from package.json', await js(`return q('#about h4').textContent`) === 'Version ' + require('../package.json').version);
     check('and where your data is', (await js(`return q('#about p').textContent`)).endsWith(app.getPath('userData')));
     for (const k of ['popup', 'popupAll', 'remind', 'week', 'family', 'updates']) {

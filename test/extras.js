@@ -1,4 +1,4 @@
-// Quick Not for me, progress per session, the Sunday check-in, backups and keyboard shortcuts, with throwaway save data. Run like smoke.js.
+// Quick Not for me, progress per session, the Sunday check-in and backups, with throwaway save data. Run like smoke.js.
 const { app, BrowserWindow, nativeTheme } = require('electron'), fs = require('node:fs'), path = require('node:path');
 const out = process.env.UNHOP_DATA; if (!out) { console.error('Set UNHOP_DATA first'); process.exit(1); }
 // Saved data from an older version, without the newer settings
@@ -10,7 +10,7 @@ app.whenReady().then(async () => {
   try {
     await wait(1500); const win = BrowserWindow.getAllWindows()[0]; win.setPosition(-5000, 0); nativeTheme.themeSource = 'dark';
     win.webContents.on('console-message', e => { if (String(e.level) === 'error') check('page error: ' + e.message, false); });
-    const js = c => win.webContents.executeJavaScript(`(async()=>{const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)],w=ms=>new Promise(r=>setTimeout(r,ms)),key=(k,o={})=>(document.activeElement||document.body).dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,...o}));${c}})()`, true);
+    const js = c => win.webContents.executeJavaScript(`(async()=>{const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)],w=ms=>new Promise(r=>setTimeout(r,ms));${c}})()`, true);
     const shot = async n => { await wait(900); for (let i = 0; i < 2; i++) { win.webContents.invalidate(); await win.webContents.capturePage(); await wait(300); } fs.writeFileSync(path.join(out, n + '.png'), (await win.webContents.capturePage()).toPNG()); };
     await js(`const g=[...games].filter(g=>g.hero&&g.min>600).sort((a,b)=>b.last-a.last);[window.a,window.b,window.c,window.d,window.e]=g.map(x=>x.id);await change('',()=>{setSlot(a,'main');setSlot(b,'cozy');S.nudge=0;for(const i of [c,d])meta(i,{st:''})});await w(200)`);
 
@@ -75,12 +75,6 @@ app.whenReady().then(async () => {
     await js(`await A.skip(x1);await w(100);await change('',()=>setSlot(x1,'cozy'));await w(100)`); check('making an ignored game cozy keeps its finish on file', await js(`return M(x1).fin.length===1&&M(x1).skip`)); await js(`await change('',()=>{setSlot(b,'cozy');meta(x1,{st:'finished',skip:false})});await A.ending(x1,{dataset:{k:'keep'}});q('#dlg').close();await w(100)`); check('Keep stops it being asked about', await js(`return !doubtful().some(g=>g.id===x1)&&status(G(x1))==='finished'`));
     await js(`location.hash='journal';J.book=0;J.how='games';draw();await w(200)`); check('the journal marks finished games, and only those', await js(`const t=i=>q('.book[data-id="'+i+'"]').textContent;return t(c).includes('Finished')&&!t(d).includes('Finished')`)); await js(`A.book(c);await w(200)`); check('so does the game’s own page', await js(`return q('.cover .tag.over')?.textContent==='Finished'`));
     await js(`J.book=0;location.hash='stats';await w(300)`); check('Stats opens with four figures, then focus, finishing and play time', await js(`return qa('.lead .figs b').length===4&&qa('#view .part').map(x=>x.textContent).join()==='Staying focused,Finishing games,Your play time'&&qa('.stat').map(x=>x.id).join()==='focus,hops,follow,backlog,taste,time,habits'&&!/NaN|undefined|Infinity/.test(q('#view').textContent)`));
-
-    // 5. keys
-    for (const [k, v] of [['2', 'journal'], ['3', 'library'], ['4', 'releases'], ['5', 'stats'], ['1', 'now']]) { await js(`document.activeElement?.blur();key('${k}');await w(200)`); check(`${k} opens ${v}`, await js(`return view==='${v}'`)); }
-    await js(`key('n');await w(300)`); check('N opens a note for the main game', await js(`return q('#dlg').open&&q('#dlg').textContent.includes(G(a).t)&&!!q('#f-did')`));
-    await js(`q('#f-did').focus();key('3');await w(200)`); check('keys do nothing while you’re writing', await js(`return view==='now'&&q('#dlg').open`)); await js(`q('#dlg').close();location.hash='library';await w(200);q('#find').focus();key('1');await w(200)`); check('or searching', await js(`return view==='library'`));
-    await js(`q('#find').blur();key('1',{ctrlKey:true});await w(200)`); check('Ctrl+1 is left alone', await js(`return view==='library'`));
   } catch (e) { check(String(e), false); }
   app.exit(bad ? 1 : 0);
 });
