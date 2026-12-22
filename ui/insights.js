@@ -3,10 +3,13 @@
 const middle = a => { a = [...a].sort((x, y) => x - y); return a.length ? a[Math.floor((a.length - 1) / 2)] : 0; };
 
 // Switches of main game, from the saved history of picks. A switch is a hop unless the old game was finished.
+// brief: a main game changed again within this long was a change of mind, so it's passed over, as the focus score does. The first pick always stays.
 // An ignored switch is treated as if it never happened, so the time before and after it counts as one stretch.
-function hops(picks, skip, since) {
+function hops(picks, skip, since, brief = 0) {
+  const mains = picks.filter((p, i) => !i || p.main !== picks[i - 1].main), P = []; let held = null; // held: how the switch that began with a passed-over pick started
+  mains.forEach((p, i) => { if (i && p.main && mains[i + 1]?.at - p.at < brief) { held ??= { done: p.done }; return; } P.push(held ? { ...p, done: held.done } : p); held = null; });
   const out = []; let cur = null, gone = null;
-  for (const p of picks) {
+  for (const p of P) {
     if (p.main === (cur?.g || 0)) continue;
     if (cur) { gone = { ...cur, left: p.at, done: !!p.done }; cur = null; }
     if (!p.main) continue;

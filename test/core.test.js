@@ -1,6 +1,6 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const week = require('../ui/week'), backups = require('../lib/backup'), milestones = require('../lib/milestones'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-const { fresh, tick, reconcile, importHistory } = require('../lib/sessions');
+const { fresh, tick, reconcile, importHistory, addDemos } = require('../lib/sessions'), { refresh } = require('../lib/store');
 const { parseVdf, dig, parseHistory, parseLog, isSoftware } = require('../lib/steam');
 const MIN = 6e4, yes = () => true;
 const run = (S, id, mins, t = 1e12) => { let ev = []; for (let i = 0; i <= mins * 12; i++) ev.push(tick(S, id, t + i * 5000, yes)); const end = t + mins * MIN + 5000; ev.push(tick(S, 0, end, yes)); return { ev, end }; };
@@ -148,6 +148,27 @@ test('a hop is leaving a main game unfinished; finishing, clearing and cozy chan
 test('ignored hops join up the time around them, and a reset hides earlier ones', () => {
   const p = [{ at: 1, main: 1 }, { at: 5, main: 2 }, { at: 6, main: 1 }, { at: 20, main: 3 }]; const h = I.hops(p, [5, 6], 0);
   assert.equal(h.count, 1); assert.equal(h.list.at(-1).start, 1); const r = I.hops(p, [], 10); assert.equal(r.count, 1); assert.equal(r.list[0].start, 10); assert.equal(I.hops(p, [], 30).count, 0); assert.equal(I.hops(p, [], 30).now.at, 30); assert.equal(I.hops([], [], 0).now, null);
+});
+test('a main game changed again within five minutes is not a hop, and a finish just before still counts as one', () => {
+  const M5 = 5 * MIN, p = [{ at: 0, main: 1 }, { at: 100 * MIN, main: 2 }, { at: 101 * MIN, main: 3 }], h = I.hops(p, [], 0, M5); assert.equal(h.count, 1); assert.deepEqual([h.list[0].from, h.list[0].to, h.list[0].at], [1, 3, 101 * MIN]);
+  assert.equal(I.hops([{ at: 0, main: 1 }, { at: 100 * MIN, main: 2 }, { at: 101 * MIN, main: 1 }], [], 0, M5).count, 0, 'and straight back is nothing at all');
+  assert.equal(I.hops([{ at: 0, main: 1 }, { at: 100 * MIN, main: 0, done: true }, { at: 101 * MIN, main: 2 }], [], 0, M5).count, 0, 'finished, then chose another');
+  assert.equal(I.hops([{ at: 0, main: 1 }, { at: 100 * MIN, main: 2, done: true }, { at: 101 * MIN, main: 3 }], [], 0, M5).count, 0, 'finished, chose, changed your mind');
+  assert.equal(I.hops([{ at: 0, main: 1 }, { at: 100 * MIN, main: 2 }, { at: 101 * MIN, main: 3, done: true }], [], 0, M5).count, 1, 'finishing the passed-over game does not excuse leaving the first');
+  assert.equal(I.hops([{ at: 0, main: 1, cozy: 5 }, { at: 100 * MIN, main: 2, cozy: 5 }, { at: 101 * MIN, main: 2, cozy: 6 }], [], 0, M5).list[0].at, 100 * MIN, 'a cozy change does not move it');
+  assert.equal(I.hops([{ at: 0, main: 1 }, { at: MIN, main: 2 }], [], 0, M5).count, 1, 'the first pick always stays');
+});
+test('earlier demo sessions are added once, quietly', () => {
+  const S = fresh(), demo = id => id === 7, h = [{ g: 7, at: T(9, 0), end: T(10, 9) }, { g: 8, at: T(10, 20), end: T(10, 50) }, { g: 7, at: T(12, 0), end: T(12, 30) }]; S.histTo = T(11, 0);
+  assert.deepEqual(addDemos(S, h, demo).map(s => [s.g, s.m]), [[7, 69]]); assert.equal(S.nudge, 0); S.log = []; assert.equal(addDemos(S, h, demo).length, 0, 'deleting it is final');
+  assert.equal(importHistory(S, h, yes).length, 1, 'later play comes in the usual way');
+});
+test('a tracked release follows the store, even when its date is withdrawn', () => {
+  const rel = (d, says, o) => ({ id: 1, t: 'x', d, says, ...o }), no = says => ({ date: '', says, soon: true });
+  let r = rel('2027-02-04', 'Feb 4, 2027'); assert.ok(refresh(r, no('Q3 2027'))); assert.deepEqual([r.d, r.says, r.was], ['', 'Q3 2027', '2027-02-04']);
+  assert.ok(refresh(r, { date: '2027-09-01', says: 'Sep 1, 2027', soon: true })); assert.deepEqual([r.d, r.was], ['2027-09-01', '2027-02-04']); assert.ok(!refresh(r, { date: '2027-09-01', says: 'Sep 1, 2027', soon: true }));
+  r = rel('', 'Q2 2027'); assert.ok(refresh(r, no('2028'))); assert.equal(r.says, '2028'); assert.equal(r.was, undefined);
+  r = rel('2027-05-05', 'Q2 2027'); refresh(r, no('Q3 2027')); assert.equal(r.d, '2027-05-05', 'a date you typed stays'); r = rel('2026-01-01', 'Jan 1, 2026'); assert.ok(!refresh(r, { date: '', says: '', soon: false })); assert.equal(r.d, '2026-01-01'); assert.ok(!refresh(r, null));
 });
 test('follow-through sorts games into finished, dropped, over-length and still going', () => {
   const now = 100 * D, g = (o) => ({ min: 100, len: 600, st: '', busy: false, last: 0, ...o }), F = I.followThrough([g({ st: 'finished' }), g({}), g({ min: 700 }), g({ busy: true }), g({ last: 90 * D }), g({ min: 5 }), g({ endless: true }), g({ st: 'done', min: 45 })], now);

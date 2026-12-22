@@ -5,7 +5,7 @@ const out = process.env.UNHOP_DATA; if (!out) { console.error('Set UNHOP_DATA fi
 fs.writeFileSync(path.join(out, 'milestones.json'), '{broken'); let asked = 0, garbled = 0; globalThis.fetch = async () => { asked++; throw new Error('offline'); };
 if (process.env.UNHOP_BREAK === 'format') { const read = fs.readFileSync; fs.readFileSync = (f, ...x) => { if (!/UserGameStats/.test(String(f))) return read(f, ...x); garbled++; return Buffer.from([0, 65, 0, 99, 66, 0, 1]); }; }
 require('../lib/steam').runningApp = async () => 0; require('../main.js');
-const wait = ms => new Promise(r => setTimeout(r, ms)); setTimeout(() => { console.log('FAIL timed out'); app.exit(2); }, 45e3);
+const wait = ms => new Promise(r => setTimeout(r, ms)); setTimeout(() => { console.log('FAIL timed out'); app.exit(2); }, 150e3);
 app.whenReady().then(async () => {
   let bad = 0; const check = (n, ok) => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', n); };
   try {

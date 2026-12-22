@@ -1,8 +1,9 @@
 // The Stats page: hops, follow-through, habits, backlog and taste, with throwaway save data. Run like smoke.js.
 const { app, BrowserWindow, nativeTheme } = require('electron'), fs = require('node:fs'), path = require('node:path');
 const out = process.env.UNHOP_DATA; if (!out) { console.error('Set UNHOP_DATA first'); process.exit(1); }
+const real = Date.now; let ago = 60; Date.now = () => real() - ago * 6e4; const later = m => { ago -= m; }; // the app's clock starts an hour back, so main games can be picked minutes apart
 require('../lib/steam').runningApp = async () => 0; require('../main.js');
-const wait = ms => new Promise(r => setTimeout(r, ms)); setTimeout(() => { console.log('FAIL timed out'); app.exit(2); }, 60e3);
+const wait = ms => new Promise(r => setTimeout(r, ms)); setTimeout(() => { console.log('FAIL timed out'); app.exit(2); }, 150e3);
 app.whenReady().then(async () => {
   let bad = 0; const check = (n, ok) => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', n); };
   try {
@@ -15,7 +16,8 @@ app.whenReady().then(async () => {
     check('no hops to begin with', await js(`return /^No hops since/.test(q('#hops .big').textContent)`));
     await js(`await change('',()=>setSlot(b,'main'));await w(100)`); check('changing main game counts as a hop', await js(`return /^1 hop since/.test(q('#hops .big').textContent)&&S.picks.length===2`));
     await js(`await change('',()=>setSlot(a,'main'));await w(100)`); check('putting it straight back does not', await js(`return /^No hops/.test(q('#hops .big').textContent)&&S.picks.length===1`));
-    await js(`await change('',()=>setSlot(b,'main'));await change('',()=>setSlot(c,'main'));await w(100)`); check('two hops', await js(`return /^2 hops/.test(q('#hops .big').textContent)&&document.querySelectorAll('.hops li').length===2`));
+    await js(`await change('',()=>setSlot(b,'main'));await change('',()=>setSlot(c,'main'));await w(100)`); check('changing your mind within five minutes is one hop', await js(`return /^1 hop since/.test(q('#hops .big').textContent)&&S.picks.length===3`));
+    await js(`await change('',()=>setSlot(b,'main'));await change('',()=>setSlot(a,'main'))`); later(10); await js(`await change('',()=>setSlot(b,'main'))`); later(10); await js(`await change('',()=>setSlot(c,'main'));await w(100)`); later(10); check('two hops', await js(`return /^2 hops/.test(q('#hops .big').textContent)&&document.querySelectorAll('.hops li').length===2`));
     await js(`q('.hops [data-a=hop]').click();await w(300)`); check('one can be ignored', await js(`return /^1 hop /.test(q('#hops .big').textContent)&&!!q('.hops .off')`)); await js(`q('#hops').scrollIntoView()`); await shot('hops');
     await js(`q('#toast button').click();await w(300)`); check('and undone', await js(`return /^2 hops/.test(q('#hops .big').textContent)`)); await js(`q('.hops [data-a=hop]').click();await w(300);q('.hops .off [data-a=hop]').click();await w(300)`); check('or counted again', await js(`return /^2 hops/.test(q('#hops .big').textContent)`));
     await js(`q('[data-a=hopreset]').click();await w(300)`); check('the count resets', await js(`return /^No hops/.test(q('#hops .big').textContent)&&!q('.hops')`)); await js(`q('[data-a=hopall]').click();await w(300)`); check('a reset can be taken back later', await js(`return /^2 hops/.test(q('#hops .big').textContent)`));

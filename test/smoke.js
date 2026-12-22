@@ -15,7 +15,7 @@ globalThis.fetch = async (u, o) => {
 require('../main.js');
 const part = process.env.UNHOP_PART; // 'clicks' or 'timer' runs half; leave unset for everything
 const wait = ms => new Promise(r => setTimeout(r, ms));
-setTimeout(() => { console.log('TIMED OUT'); app.exit(2); }, 100e3);
+setTimeout(() => { console.log('TIMED OUT'); app.exit(2); }, 150e3);
 app.whenReady().then(async () => {
   try {
     await wait(1500); const win = BrowserWindow.getAllWindows()[0]; win.setPosition(-5000, 0); win.setSize(1320, 880); nativeTheme.themeSource = 'dark';

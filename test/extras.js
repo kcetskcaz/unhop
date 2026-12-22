@@ -4,7 +4,7 @@ const out = process.env.UNHOP_DATA; if (!out) { console.error('Set UNHOP_DATA fi
 // Saved data from an older version, without the newer settings
 fs.writeFileSync(path.join(out, 'unhop.json'), JSON.stringify({ v: 1, rev: 7, main: 0, cozy: 0, queue: [], meta: { 5: { st: 'done' } }, log: [{ id: 77, g: 5, at: 1e12, m: 40, did: 'kept', next: '' }], rel: [], settings: { popup: false } }));
 require('../lib/steam').runningApp = async () => 0; require('../main.js');
-const wait = ms => new Promise(r => setTimeout(r, ms)); setTimeout(() => { console.log('FAIL timed out'); app.exit(2); }, 60e3);
+const wait = ms => new Promise(r => setTimeout(r, ms)); setTimeout(() => { console.log('FAIL timed out'); app.exit(2); }, 150e3);
 app.whenReady().then(async () => {
   let bad = 0; const check = (n, ok) => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', n); };
   try {

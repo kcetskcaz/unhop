@@ -84,8 +84,10 @@ function howFar(id) {
 const own = () => (S.own || []).map(o => { const l = S.log.filter(l => l.g === o.id); return { ...o, own: true, min: l.reduce((a, l) => a + l.m, 0), last: Math.max(0, ...l.map(l => l.at)) / 1000 }; });
 // Family library games are left out unless Settings includes them. Any you've played or picked stay, since they're part of your history.
 const used = g => g.min || slotOf(g.id) || S.queue.includes(g.id) || S.hold?.g === g.id || M(g.id).st === 'finished' || M(g.id).replay || S.log.some(l => l.g === g.id);
-function take(v) { S = v.S; every = [...v.games, ...own()]; games = S.settings.family ? every : every.filter(g => !g.fam || used(g)); byId = new Map(every.map(g => [g.id, g])); info = v; }
-const inSteam = () => games.filter(g => !g.own).length, famSay = g => g.fam ? ', in your family library' : '';
+// Demos are timed and count toward focus, but only join the library while they're one of your picks.
+const chosen = g => slotOf(g.id) || S.queue.includes(g.id) || S.hold?.g === g.id || M(g.id).parked;
+function take(v) { S = v.S; every = [...v.games, ...own()]; games = every.filter(g => (!g.demo || chosen(g)) && (S.settings.family || !g.fam || used(g))); byId = new Map(every.map(g => [g.id, g])); info = v; }
+const inSteam = () => games.filter(g => !g.own && !g.demo).length, famSay = g => (g.demo ? ', demo' : '') + (g.fam ? ', in your family library' : '');
 // Apply a change here, then save it. If a session was logged meanwhile the save is refused, so redo it on the new copy.
 async function change(text, fn) {
   const before = JSON.stringify(S);
@@ -194,11 +196,13 @@ function focusChart() {
 const FORMAT = [4182, 3859, 492, 4191, 3871, 1756, 493, 3839, 1697, 1685, 3843, 3841, 7368, 7481, 1669]; // Singleplayer, Multiplayer, Indie, 2D, Moddable and the like say little about taste
 const facts = () => games.map(g => ({ ...g, last: g.last * 1000, st: M(g.id).skip && M(g.id).st === 'finished' ? '' : M(g.id).st || '', skip: !!M(g.id).skip, len: len(g.id), busy: !!slotOf(g.id) || S.queue.includes(g.id) || !!M(g.id).replay, endless: !!M(g.id).skip || noEnd(g) }));
 const noEnd = g => (g.tags || []).slice(0, 8).some(t => NO_END.includes(t)); // a guess from Steam's tags
+// Mostly played against other people, going by Steam's tags: Multiplayer (3859) is near the top, Singleplayer (4182) isn't, and it's competitive (PvP, eSports or Competitive).
+const versus = g => { const t = g.tags || [], top = t.slice(0, 8); return top.includes(3859) && !top.includes(4182) && [1775, 5055, 3878].some(x => t.includes(x)); };
 const doubtful = () => games.filter(g => M(g.id).st === 'finished' && !M(g.id).skip && !M(g.id).keep && noEnd(g)); // marked finished, but may have no ending
 const rowBar = (name, pct, says, c) => `<li><span>${esc(name)}</span><div><b style="width:${pct}%;background:var(${c})"></b></div><em>${says}</em></li>`;
 const forDays = ms => { const n = Math.round(ms / DAY); return n < 1 ? 'less than a day' : days(n); };
 function hopStats() {
-  const P = S.picks || [], since = S.hopsFrom || 0, H = hops(P, S.hopSkip || [], since), from = since || P[0]?.at, real = H.list.filter(h => !h.off), played = h => allLogs().filter(l => l.g === h.from && l.at >= h.start && l.at < h.at).reduce((a, l) => a + l.m, 0);
+  const P = S.picks || [], since = S.hopsFrom || 0, H = hops(P, S.hopSkip || [], since, BRIEF), from = since || P[0]?.at, real = H.list.filter(h => !h.off), played = h => allLogs().filter(l => l.g === h.from && l.at >= h.start && l.at < h.at).reduce((a, l) => a + l.m, 0);
   const big = !from ? 'Choose a main game to start counting' : `${H.count ? H.count + (H.count === 1 ? ' hop' : ' hops') : 'No hops'} since ${until(new Date(from))}`;
   const sub = [H.now && `${esc(G(H.now.g).t)} has been your main game for ${forDays(Date.now() - H.now.at)}.`, real.length >= 3 && `You usually stay with a main game for about ${forDays(middle(real.map(h => h.at - h.start)))}.`].filter(Boolean).join(' ');
   return `<section class="stat" id="hops"><div><h2 class="big">${big}</h2>${sub ? `<p class="mute">${sub}</p>` : ''}${P.length || since ? `<div class="row">${P.length ? '<button class="btn" data-a="hopreset">Reset count</button>' : ''}${since ? '<button class="btn text" data-a="hopall">Count from the beginning again</button>' : ''}</div>` : ''}</div><div>${H.list.length ? `<ul class="rel hops">${[...H.list].reverse().slice(0, 5).map(h => `<li class="${h.off ? 'off' : ''}"><div class="pic">${pic(h.to)}</div><div><h3>${esc(G(h.from).t)} to ${esc(G(h.to).t)}</h3><p class="mute">${until(new Date(h.at))}, after ${forDays(h.at - h.start)}${played(h) ? ' and ' + dur(played(h)) + ' played' : ''}. ${h.done ? 'You finished it, so this isn’t a hop.' : h.off ? 'Ignored.' : ''}</p></div>${h.done ? '<span></span>' : `<button class="btn" data-a="hop" data-id="${h.key}" aria-label="${h.off ? 'Count' : 'Ignore'} the switch to ${esc(G(h.to).t)}">${h.off ? 'Count it' : 'Ignore'}</button>`}</li>`).join('')}</ul>` : '<p class="mute">A hop is when you change your main game without finishing it. Each one will be listed here, and you can ignore any that shouldn’t count.</p>'}</div></section>`;
@@ -243,7 +247,7 @@ function timeStats() {
 const finishRate = F => F.finished.length + F.dropped.length >= 5 ? Math.round(F.finished.length / (F.finished.length + F.dropped.length) * 100) : null;
 // The four numbers at the top
 function glance() {
-  const H = hops(S.picks || [], S.hopSkip || [], S.hopsFrom || 0).count, since = S.hopsFrom || S.picks?.[0]?.at, F = followThrough(facts(), Date.now()), r = finishRate(F), y = new Date().getFullYear(), jan = +new Date(y, 0, 1), n = games.reduce((a, g) => a + fins(g.id).filter(f => f.at >= jan).length, 0), m = allLogs().filter(l => l.at >= jan).reduce((a, l) => a + l.m, 0);
+  const H = hops(S.picks || [], S.hopSkip || [], S.hopsFrom || 0, BRIEF).count, since = S.hopsFrom || S.picks?.[0]?.at, F = followThrough(facts(), Date.now()), r = finishRate(F), y = new Date().getFullYear(), jan = +new Date(y, 0, 1), n = games.reduce((a, g) => a + fins(g.id).filter(f => f.at >= jan).length, 0), m = allLogs().filter(l => l.at >= jan).reduce((a, l) => a + l.m, 0);
   return [[since ? H : '–', `${H === 1 ? 'hop' : 'hops'}${since ? ' since ' + until(new Date(since)) : ''}`], [r === null ? '–' : r + '%', 'of games you start, you finish'], [n, `${n === 1 ? 'game' : 'games'} finished in ${y}`], [m < 60 ? dur(m) : Math.round(m / 60) + 'h', 'played in ' + y]].map(([v, t]) => `<div><b>${v}</b><span>${t}</span></div>`).join('');
 }
 // From whether you're sticking with your games, to whether you finish them, to how you play in general
@@ -252,7 +256,7 @@ const moreStats = () => { const F = followThrough(facts(), Date.now()), part = (
 /* ---- backups ---- */
 function backupBox() {
   const d = S.settings.backupDir, t = S.backupAt && new Date(S.backupAt);
-  return `<div id="backups"><h3>Backups</h3><p class="mute" style="overflow-wrap:anywhere">${!d ? 'Your notes and sessions are only on this PC. Choose a folder, such as OneDrive, and Unhop saves a copy there every day, keeping the last 30.' : `Saved every day to ${esc(d)}, keeping the last 30. ${S.backupErr ? '' : t ? `Last saved ${onDay(+t)} at ${clockTime(+t)}.` : ''}`}</p>${d && S.backupErr ? `<p class="check">The last backup didn’t work. ${esc(S.backupErr)}</p>` : ''}</div><div class="row">${d ? '<button class="btn" data-a="backupnow">Back up now</button><button class="btn text" data-a="backupdir">Change folder</button><button class="btn text" data-a="backupoff">Stop backing up</button>' : '<button class="btn" data-a="backupdir">Choose a folder</button>'}<button class="btn text" data-a="restore">Restore a backup</button></div>`;
+  return `<div id="backups"><h3>Backups</h3><p class="mute" style="overflow-wrap:anywhere">${!d ? 'Your notes and sessions are only on this PC. Choose a folder, such as OneDrive, and Unhop keeps a copy there, up to date after every change, for each of the last 30 days.' : `Saved to ${esc(d)} after every change, with a copy for each of the last 30 days. ${S.backupErr ? '' : t ? `Last saved ${onDay(+t)} at ${clockTime(+t)}.` : ''}`}</p>${d && S.backupErr ? `<p class="check">The last backup didn’t work. ${esc(S.backupErr)}</p>` : ''}</div><div class="row">${d ? '<button class="btn" data-a="backupnow">Back up now</button><button class="btn text" data-a="backupdir">Change folder</button><button class="btn text" data-a="backupoff">Stop backing up</button>' : '<button class="btn" data-a="backupdir">Choose a folder</button>'}<button class="btn text" data-a="restore">Restore a backup</button></div>`;
 }
 
 /* ---- the Sunday check-in ---- */
@@ -261,7 +265,7 @@ const most = by => Object.keys(by).map(Number).sort((a, b) => by[b] - by[a]); //
 const showWeek = () => recapWeek(Date.now()) || monday(Date.now()); // the week a check-in is for, or else this week so far
 function recapHtml(w) {
   const end = weekEnd(w), to = Math.min(end, Date.now()), L = allLogs(), P = S.picks || [], { by, tot } = weekMinutes(L, w, to);
-  const f = focusWeek(L, P, w, to), pf = focusWeek(L, P, monday(w - 1), w), H = hops(P, S.hopSkip || [], S.hopsFrom || 0).list.filter(h => h.at >= w && h.at < to && !h.off && !h.done).length;
+  const f = focusWeek(L, P, w, to), pf = focusWeek(L, P, monday(w - 1), w), H = hops(P, S.hopSkip || [], S.hopsFrom || 0, BRIEF).list.filter(h => h.at >= w && h.at < to && !h.off && !h.done).length;
   const ses = L.filter(l => l.at >= w && l.at < to), noted = ses.filter(l => l.did || l.next).length, day = t => fmt(new Date(t), { weekday: 'long', month: 'short', day: 'numeric' });
   // Everything that was your main or cozy game while you played it, then what you have now.
   const Q = settled(P), KIND = { main: 'Main game', cozy: 'Cozy game', top: 'One of your two most played' }, now = [['main', S.main], ['cozy', S.cozy]].filter(x => x[1]), then = Object.keys(f.mine).map(Number).sort((a, b) => (f.role[a] === 'cozy') - (f.role[b] === 'cozy') || f.mine[b] - f.mine[a]);
@@ -276,7 +280,7 @@ ${nx ? `<div class="quote"><span class="mute">Next time in ${esc(G(S.main).t)}</
 }
 
 /* ---- the finish planner ---- */
-const tracked = () => [...S.rel].sort((a, b) => (a.d || '9') < (b.d || '9') ? -1 : 1).filter(r => !r.d || from(r.d) >= plus(-14)), ahead = () => tracked().filter(r => r.d && from(r.d) > day0());
+const tracked = () => [...S.rel].sort((a, b) => (a.d || '9') < (b.d || '9') ? -1 : 1), isOut = r => !!r.d && from(r.d) <= day0(), ahead = () => tracked().filter(r => r.d && from(r.d) > day0());
 const TO = { h: 'finish the story', n: 'finish, extras included,', c: 'see everything in it', own: 'finish it' }, aWeek = h => h === 1 ? '1 hour a week' : h + ' hours a week';
 function planHead(f) {
   const id = S.main, t = esc(brief(id)), nx = ahead()[0], k = nx && f.date ? gap(from(nx.d), f.date) : 0;
@@ -298,14 +302,15 @@ function planTop(f) {
 }
 // For each release: would you finish first, and what would it take?
 function relList(f) {
-  const R = tracked(), extra = f.L.find(x => x.k === 'n' && x.left > f.left && f.k === 'h'), t = esc(brief(S.main));
-  const away = r => { if (!r.d) return r.says || 'No date yet'; const k = gap(from(r.d), day0()); return fmt(from(r.d), { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (k > 0 ? ', in ' + days(k) : k === 0 ? ', out today' : ', out now'); };
+  const R = tracked(), out = R.filter(isOut).reverse(), extra = f.L.find(x => x.k === 'n' && x.left > f.left && f.k === 'h'), t = esc(brief(S.main));
+  const away = r => { if (!r.d) return r.says || 'No date yet'; const k = gap(from(r.d), day0()); return fmt(from(r.d), { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (k > 0 ? ', in ' + days(k) : k === 0 ? ', out today' : k > -14 ? ', out ' + days(-k) + ' ago' : ', out ' + (k > -61 ? Math.round(-k / 7) + ' weeks' : Math.round(-k / 30.4) + ' months') + ' ago'); };
   const says = r => {
     const n = r.d ? gap(from(r.d), day0()) : 0; if (n < 1 || !(f.left > 0)) return ''; const k = f.date ? gap(from(r.d), f.date) : -1, a = hoursFor(f.left, n), b = extra && hoursFor(extra.left, n);
     const need = a > 60 ? 'Too close to finish first.' : k >= 0 && b && b <= f.wk ? 'There’s time for the extras too.' : `Finishing first takes ${aWeek(a)}${b && b <= 60 ? `, or ${b} with extras` : ''}.`;
     return `<p><b>${!f.date ? '' : k > 0 ? `You’d finish ${t} ${days(k)} before` : k ? `You’d finish ${t} ${days(-k)} after` : `You’d finish ${t} that day`}</b></p><p class="mute">${need}</p>`;
   };
-  return R.length ? `<ul class="rel">${R.map(r => `<li><div class="pic">${relPic(r)}</div><div><h3>${esc(r.t)}</h3><p>${esc(away(r))}</p>${r.was && r.d ? `<p class="mute">${esc('Moved from ' + until(from(r.was)))}</p>` : ''}${says(r)}</div><button class="icon" data-a="delrel" data-id="${r.id}" aria-label="Stop tracking ${esc(r.t)}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></li>`).join('')}</ul>` : '<p class="mute">Nothing tracked yet. Add a release to see whether you’ll finish your main game first.</p>';
+  const list = L => `<ul class="rel">${L.map(r => `<li><div class="pic">${relPic(r)}</div><div><h3>${esc(r.t)}</h3><p>${esc(away(r))}</p>${r.was ? `<p class="mute">${esc((r.d ? 'Moved from ' : 'Was due ') + until(from(r.was)))}</p>` : ''}${says(r)}</div><button class="icon" data-a="delrel" data-id="${r.id}" aria-label="Stop tracking ${esc(r.t)}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></li>`).join('')}</ul>`;
+  const soon = R.filter(r => !isOut(r)); return R.length ? `${soon.length ? list(soon) : ''}${out.length ? `<h3 class="sub" style="margin:28px 0 12px">Already out</h3>${list(out)}` : ''}` : '<p class="mute">Nothing tracked yet. Add a release to see whether you’ll finish your main game first.</p>';
 }
 
 /* ---- parked games ---- */
@@ -411,17 +416,26 @@ function toast(t, undo) {
   tt = setTimeout(() => { b.hidden = true; }, 6000);
 }
 const shut = '<div class="shut"><button type="button" class="icon" data-a="close" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'; // stays in the corner while a popup scrolls
-const ask = h => { const d = $('#dlg'); d.innerHTML = shut + h; if (!d.open) d.showModal(); d.scrollTop = 0; const t = $('#dt'); if (t && document.activeElement?.closest('.shut')) { t.tabIndex = -1; t.focus({ preventScroll: true }); } };
+// A note you typed but didn't save is kept on this PC, and put back when you open that note again.
+const loose = { get: k => { try { return JSON.parse(localStorage.getItem('note:' + k)); } catch { return null; } }, set: (k, v) => localStorage.setItem('note:' + k, JSON.stringify(v)), drop: k => localStorage.removeItem('note:' + k) };
+function stash() {
+  const f = $('#dlg form[data-f=note]'); if (!f || f.dataset.done) return; const T = ['#f-did', '#f-next'].map($); f.dataset.done = 1;
+  if (T.some(t => t && t.value !== t.defaultValue && t.value.trim())) { loose.set(f.dataset.key, { did: T[0]?.value ?? '', next: T[1]?.value ?? '' }); toast('Note not saved yet. Open it again and your words will be there'); }
+}
+const ask = h => { stash(); const d = $('#dlg'); d.innerHTML = shut + h; if (!d.open) d.showModal(); d.scrollTop = 0; const t = $('#dt'); if (t && document.activeElement?.closest('.shut')) { t.tabIndex = -1; t.focus({ preventScroll: true }); } };
 const playBtn = (g, c) => g.own ? `<button class="btn ${c}" data-a="add" data-id="${g.id}">Log a session</button>` : `<button class="btn ${c}" data-a="play" data-id="${g.id}">${g.inst ? 'Start playing' : 'Install in Steam'}</button>`;
 const cancel = '<button type="button" class="btn text" data-a="close">Cancel</button>';
 
 /* ---- dialogs ---- */
 function noteForm(l, mode) {
-  ask(`<div class="top-art">${wide(l.g)}</div><form data-f="note" data-id="${l.id || ''}" data-g="${l.g}" data-mode="${mode}"><h2 id="dt">${mode === 'ask' ? `You played ${esc(G(l.g).t)} for ${dur(l.m)}` : mode === 'add' ? 'Log a session' : esc(G(l.g).t)}</h2>${mode === 'add' ? `<label for="f-g">Game<select id="f-g">${[...games].sort((a, b) => !!slotOf(b.id) - !!slotOf(a.id) || b.last - a.last).map(x => `<option value="${x.id}" ${x.id === l.g ? 'selected' : ''}>${esc(x.t)}</option>`).join('')}</select></label><label for="f-day">Day<input id="f-day" type="date" required max="${iso(day0())}" value="${iso(day0())}" style="width:190px"></label>` : ''}
+  const key = mode === 'add' ? 'add' : l.id ? 's' + l.id : 'g' + l.g, kept = loose.get(key) || (mode === 'ask' && loose.get('g' + l.g));
+  if (mode === 'ask') loose.drop('g' + l.g); if (kept) loose.set(key, kept);
+  ask(`<div class="top-art">${wide(l.g)}</div><form data-f="note" data-id="${l.id || ''}" data-g="${l.g}" data-key="${key}" data-mode="${mode}"><h2 id="dt">${mode === 'ask' ? `You played ${esc(G(l.g).t)} for ${dur(l.m)}` : mode === 'add' ? 'Log a session' : esc(G(l.g).t)}</h2>${mode === 'add' ? `<label for="f-g">Game<select id="f-g">${[...games].sort((a, b) => !!slotOf(b.id) - !!slotOf(a.id) || b.last - a.last).map(x => `<option value="${x.id}" ${x.id === l.g ? 'selected' : ''}>${esc(x.t)}</option>`).join('')}</select></label><label for="f-day">Day<input id="f-day" type="date" required max="${iso(day0())}" value="${iso(day0())}" style="width:190px"></label>` : ''}
 ${mode === 'plain' ? '' : `<label for="f-did">What were you doing?<textarea id="f-did" placeholder="Beat the second boss, sold the old armor">${esc(l.did)}</textarea></label>`}
 <label for="f-next">What will you do next?<small>This is the first thing you’ll see when you come back.</small><textarea id="f-next" placeholder="Head north to the mill">${esc(l.next)}</textarea></label>
 ${mode === 'add' || mode === 'edit' ? `<label for="f-m">Minutes played<input id="f-m" type="number" min="1" max="1440" required value="${l.m}" style="width:130px"></label>` : ''}
 <div class="row"><button class="btn go">Save note</button>${mode === 'edit' ? `<button type="button" class="btn text" data-a="dellog" data-id="${l.id}">Delete session</button>` : mode === 'ask' ? `<button type="button" class="btn text" data-a="close">Skip</button>${l.m < 2 ? `<button type="button" class="btn text" data-a="dellog" data-id="${l.id}">Don’t keep this session</button>` : ''}` : cancel}</div></form>`);
+  if (kept) { if ($('#f-did') && kept.did) $('#f-did').value = kept.did; if (kept.next) $('#f-next').value = kept.next; }
   $(mode === 'plain' ? '#f-next' : '#f-did').focus();
 }
 // Before you swap your main game: what's going on, and one thing to try first. Swap now is always there.
@@ -449,7 +463,7 @@ function openGame(id) {
   const g = G(id), s = slotOf(id), nx = nextOf(id), st = status(g);
   ask(`${wide(id) ? `<div class="top-art" style="height:210px">${wide(id)}</div>` : ''}<div class="sheet"><div><h2 id="dt">${esc(g.t)}</h2><p class="mute">${g.min ? dur(g.min) + ' played' : 'Not started'}${g.last ? ', last ' + onDay(g.last * 1000) : ''}${famSay(g)}</p></div>${nx ? `<div class="quote"><span class="mute">Next time</span><p>${esc(nx)}</p></div>` : ''}${fins(id).map((f, i) => `<div class="quote fin-note"><div><span class="mute">Finished${f.at ? ' ' + fmt(new Date(f.at), { month: 'short', day: 'numeric', year: 'numeric' }) : ''}</span>${stars(f.stars)}${f.say ? `<p>${esc(f.say)}</p>` : ''}</div><button class="btn text" data-a="editfin" data-id="${id}" data-i="${i}">${f.stars || f.say ? 'Edit' : 'Add rating'}</button></div>`).reverse().join('')}<div class="row">${s ? playBtn(g, 'go') : `${st === 'queue' ? `<button class="btn" data-a="unqueue" data-id="${id}">Remove from up next</button>` : `<button class="btn go" data-a="queue" data-id="${id}">Add to up next</button>`}<button class="btn" data-a="pick" data-id="${id}" data-k="main">Make main game</button><button class="btn" data-a="pick" data-id="${id}" data-k="cozy">Make cozy game</button>`}${st === 'finished' || st === 'done' ? '' : `<button class="btn" data-a="finish" data-id="${id}">Mark finished</button>`}${st === 'finished' ? `<button class="btn" data-a="replay" data-id="${id}">${M(id).replay ? 'Remove from replays' : 'Want to replay'}</button>` : ''}</div>
 ${howFar(id)}${lenPick(id)}${lenForm(id, '')}
-<div class="row">${s ? '' : st === 'finished' || st === 'done' ? `<button class="btn text" data-a="mark" data-id="${id}" data-k="">Clear “${st === 'finished' ? 'finished' : 'not for me'}”</button>` : `<button class="btn text" data-a="mark" data-id="${id}" data-k="done">Not for me</button>`}<button class="btn text" data-a="skip" data-id="${id}" title="For games with no real ending">${M(id).skip ? 'Count in stats' : 'Ignore in stats'}</button>${s === 'cozy' ? '' : `<button class="btn text" data-a="cozy" data-id="${id}">${cozy(g) ? 'Remove from cozy' : 'Add to cozy'}</button>`}${g.own && !s && !g.min ? `<button class="btn text" data-a="delown" data-id="${id}">Delete game</button>` : ''}${!s && parked().some(x => x.g.id === id) ? `<button class="btn text" data-a="unpark" data-id="${id}">Remove from parked</button>` : ''}${M(id).over ? `<button class="btn text" data-a="overno" data-id="${id}">Count earlier hours again</button>` : ''}${S.log.some(l => l.g === id) || nx ? `<button class="btn text" data-a="book" data-id="${id}">Open journal</button>` : ''}<button class="btn text" data-a="close">Close</button></div></div>`);
+<div class="row">${s ? '' : st === 'finished' || st === 'done' ? `<button class="btn text" data-a="mark" data-id="${id}" data-k="">Clear “${st === 'finished' ? 'finished' : 'not for me'}”</button>` : `<button class="btn text" data-a="mark" data-id="${id}" data-k="done">Not for me</button>`}<button class="btn text" data-a="skip" data-id="${id}" title="For games with no real ending">${M(id).skip ? 'Count in stats' : 'Ignore in stats'}</button>${s === 'cozy' ? '' : `<button class="btn text" data-a="cozy" data-id="${id}">${cozy(g) ? 'Remove from cozy' : 'Add to cozy'}</button>`}${g.own && !s && !g.min ? `<button class="btn text" data-a="delown" data-id="${id}">Delete game</button>` : ''}${!s && parked().some(x => x.g.id === id) ? `<button class="btn text" data-a="unpark" data-id="${id}">Remove from parked</button>` : ''}${runMin(id) && st !== 'finished' && st !== 'done' ? `<button class="btn text" data-a="again" data-id="${id}">I restarted this</button>` : ''}${M(id).over ? `<button class="btn text" data-a="overno" data-id="${id}">Count earlier hours again</button>` : ''}${S.log.some(l => l.g === id) || nx ? `<button class="btn text" data-a="book" data-id="${id}">Open journal</button>` : ''}<button class="btn text" data-a="close">Close</button></div></div>`);
 }
 const choices = (kind, s = '') => (s.trim() ? every : games).filter(g => !slotOf(g.id) && (kind !== 'cozy' || s.trim() || cozy(g) || S.queue.includes(g.id)) && !['finished', 'done'].includes(status(g)) && g.t.toLowerCase().includes(s.trim().toLowerCase())).sort((a, b) => S.queue.includes(b.id) - S.queue.includes(a.id) || b.last - a.last).slice(0, 40).map(g => `<li><div class="pic">${pic(g.id)}</div><div><h3>${esc(g.t)}</h3><p class="mute">${S.queue.includes(g.id) ? 'Up next' : g.min ? dur(g.min) + ' played' : 'Not started'}${famSay(g)}${len(g.id) ? ', about ' + hrs(len(g.id)) + ' long' : ''}</p></div><button class="btn" data-a="pick" data-id="${g.id}" data-k="${kind}" aria-label="Choose ${esc(g.t)}">Choose</button></li>`).join('') || '<li><span></span><p class="mute">No games match.</p></li>';
 
@@ -469,13 +483,21 @@ function finishForm(id, i = -1) {
   ask(`<form data-f="fin" data-id="${id}" data-i="${i}"><div><h2 id="dt">${isNew ? 'Mark ' + esc(G(id).t) + ' finished' : esc(G(id).t)}</h2><p class="mute" style="margin-top:6px">${dur(isNew ? runMin(id) : f.min)} played${isNew ? '. Everything below is optional.' : ''}</p></div><fieldset><legend>How was it?</legend><div class="stars">${[1, 2, 3, 4, 5].map(n => `<label title="${n} out of 5"><input type="radio" name="stars" value="${n}" aria-label="${n} out of 5 stars" ${f.stars === n ? 'checked' : ''}><span aria-hidden="true">★</span></label>`).join('')}<label class="none"><input type="radio" name="stars" value="0" ${f.stars ? '' : 'checked'}><span>No rating</span></label></div></fieldset>
 <label for="f-say">What did you think?<textarea id="f-say" maxlength="280" placeholder="The last act made the slow start worth it">${esc(f.say)}</textarea></label><label for="f-when">Finished on<input id="f-when" type="date" max="${iso(day0())}" value="${f.at ? iso(new Date(f.at)) : ''}" style="width:190px"></label><label class="pick"><input id="f-again" type="checkbox" ${M(id).replay ? 'checked' : ''}>I want to replay this someday</label><div class="row"><button class="btn go">${isNew ? 'Mark finished' : 'Save'}</button>${cancel}</div></form>`);
 }
+// You began a game again some time ago: count only what you've played since that day.
+const runStart = id => { let t = 0; for (const l of logs().filter(l => l.g === id)) { if (t && t - l.at > 30 * DAY) break; t = l.at; } return t; }; // where your latest run of sessions began
+const since = (id, t) => allLogs().filter(l => l.g === id && l.at >= t).reduce((a, l) => a + l.m, 0);
+const againSay = (id, day) => { const n = day ? since(id, +from(day)) : 0; return `Unhop will count ${n ? dur(n) : 'nothing yet'} from that day, and set aside the ${dur(Math.max(0, played(id) - n))} before it.`; };
+function againForm(id) {
+  const d = iso(runStart(id) ? new Date(runStart(id)) : day0());
+  ask(`<form data-f="again" data-id="${id}"><div><h2 id="dt">When did you start ${esc(G(id).t)} again?</h2><p class="mute" style="margin-top:6px">Your progress will count from that day. Your hours, sessions and notes are all kept.</p></div><label for="f-since">Started again on<input id="f-since" type="date" required max="${iso(day0())}" value="${d}" style="width:190px"></label><p id="since-say" role="status">${againSay(id, d)}</p><div class="row"><button class="btn go">Count from this day</button>${cancel}</div></form>`);
+}
 /* Suggestions */
 let sg = null, sWhy;
 const TIMES = { any: 'Any length', short: 'Under 10 hours', mid: '10 to 30 hours', long: 'Over 30 hours' };
 function makeSuggestions(kind) {
-  const two = g => slotOf(g.id), st = g => M(g.id).st;
-  const liked = games.filter(g => g.tags?.length && (st(g) === 'finished' || (st(g) !== 'done' && g.min >= 600)));
-  const pool = games.filter(g => !two(g) && !/\b(experimental|test server|playtest|beta|demo|dedicated server)\b/i.test(g.t) && st(g) !== 'done' && len(g.id) < 12000 && (S.queue.includes(g.id) || M(g.id).replay || (!st(g) && g.min < 120)) && (kind !== 'cozy' || cozy(g)))
+  const two = g => slotOf(g.id), st = g => M(g.id).st, ends = g => kind !== 'main' || S.queue.includes(g.id) || !(M(g.id).skip || noEnd(g) || versus(g)); // your main game is one to finish, so it needs an ending
+  const liked = games.filter(g => g.tags?.length && ends(g) && (st(g) === 'finished' || (st(g) !== 'done' && g.min >= 600)));
+  const pool = games.filter(g => !two(g) && ends(g) && !/\b(experimental|test server|playtest|beta|demo|dedicated server)\b/i.test(g.t) && st(g) !== 'done' && len(g.id) < 12000 && (S.queue.includes(g.id) || M(g.id).replay || (!st(g) && g.min < 120)) && (kind !== 'cozy' || cozy(g)))
     .map(g => ({ ...g, bonus: (S.queue.includes(g.id) ? .15 : 0) + (M(g.id).replay ? .1 : 0) + (g.inst ? .03 : 0) }));
   return suggest(pool, liked, games.filter(g => st(g) === 'done'), games);
 }
@@ -498,6 +520,7 @@ const A = {
   allparked() { ask(`<div class="sheet"><div><h2 id="dt">Parked games</h2><p class="mute" style="margin-top:6px">Ones you swapped out come first, then others from the past year that you’re close to finishing. To take one off, open it and choose “Remove from parked”.</p></div><div class="parks list"><ul class="pk">${parked().map(parkedRow).join('')}</ul></div><div class="row"><button class="btn go" data-a="close">Done</button></div></div>`); },
   guide(id) { unhop.look({ id: num(id), what: 'guide' }); }, recap(id) { unhop.look({ id: num(id), what: 'recap' }); },
   startover(id) { id = num(id); change('Progress starts from zero. Your hours and notes are kept', () => meta(id, { over: { min: played(id), at: Date.now() }, back: '' })); },
+  again(id) { againForm(num(id)); },
   overno(id) { id = num(id); change('Counting all your hours again', () => meta(id, { over: undefined })); },
   async aim(k) { if (k === 'own') return; await change('', () => meta(S.main, { kind: k, len: 0 })); $(`#plan [data-a=aim][data-id=${k}]`)?.focus({ preventScroll: true }); },
   finish(id) { finishForm(num(id)); }, editfin(id, e) { finishForm(num(id), num(e.dataset.i)); },
@@ -530,7 +553,7 @@ const A = {
   dellog(id) { change('Session deleted', () => { S.log = S.log.filter(l => l.id !== num(id)); }); },
   choose(kind) { ask(`<div class="sheet"><div><h2 id="dt">Choose a ${kind} game</h2>${kind === 'cozy' ? '<p class="mute" style="margin-top:6px">These are the cozy games in your library. Search to pick any other game.</p>' : ''}</div><input id="pickq" type="search" data-k="${kind}" placeholder="Search your games" aria-label="Search your games"><ul class="rel list" id="picks">${choices(kind)}</ul><div class="row"><button class="btn" data-a="suggest" data-id="${kind}">Suggest three games</button>${cancel}</div></div>`); $('#pickq').focus(); },
   pick(id, e) { id = num(id); const k = e.dataset.k; sWhy = undefined; S[k] ? swapForm(id, k) : change(`${G(id).t} is your ${k} game`, () => setSlot(id, k)); },
-  open(id) { openGame(num(id)); }, close() { $('#dlg').close(); },
+  open(id) { openGame(num(id)); }, close() { stash(); $('#dlg').close(); },
   queue(id) { id = num(id); if (S.queue.length >= 3) { $('#dlg').close(); toast('Up next holds three games. Remove one first.'); return; } change(G(id).t + ' added to up next', () => { if (!S.queue.includes(id)) S.queue.push(id); S.nudge = 0; }); },
   nextf(k) { from4 = k; document.querySelectorAll('#nextf button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === k)); $('#nexts').innerHTML = hits(); $('#nexts').scrollTop = 0; },
   addnext() { from4 = 'new'; const full = S.queue.length >= 3; ask(`<div class="sheet"><h2 id="dt">${full ? 'Up next is full' : 'Add to up next'}</h2>${full ? '<p>It holds three games so the list stays short. Remove one to make room.</p>' + queued() : `<input id="nextq" type="search" maxlength="90" placeholder="Search your games, or type any title" aria-label="Search your games, or type any title"><div class="chips" id="nextf">${Object.entries(LISTS).map(([k, [n]]) => `<button type="button" data-a="nextf" data-id="${k}" aria-pressed="${k === from4}">${n}</button>`).join('')}</div><ul class="rel list" id="nexts">${hits()}</ul>`}<div class="row">${cancel}</div></div>`); $('#nextq')?.focus(); },
@@ -560,8 +583,9 @@ const A = {
   async sync() { $('.sync').classList.add('busy'); $('#synced').textContent = 'Syncing…'; await new Promise(r => setTimeout(r, 300)); take(await unhop.sync()); $('.sync').classList.remove('busy'); draw(); if (!info.problem) toast(`Found ${inSteam()} games`); },
   settings() { const sw = (id, t, s, on) => `<label class="sw" for="${id}">${t}<small>${s}</small><input type="checkbox" id="${id}" ${on ? 'checked' : ''}></label>`; ask(`<div class="sheet"><h2 id="dt">Settings</h2>${sw('s-popup', 'Ask for a note when I close a game', 'Unhop comes forward so you can write down where you were.', S.settings.popup)}${sw('s-popupAll', 'Include every Steam game', 'Not just your main and cozy games. Skips anything open for under 2 minutes.', S.settings.popupAll).replace('<input', `<input ${S.settings.popup ? '' : 'disabled'}`)}${sw('s-remind', 'Remind me when I open a game', 'Shows your next step, or a nudge if it isn’t one of your two.', S.settings.remind)}${sw('s-week', 'Sunday check-in', 'A look back at your week, offered from Sunday evening until Monday ends.', S.settings.week)}${info.family === 0 ? '' : sw('s-family', 'Include family library games', info.family === null ? 'Unhop can’t tell which games are your family’s right now, so all of them are included.' : `${info.family} ${info.family === 1 ? 'game belongs' : 'games belong'} only to others in your Steam family. When this is off, you’ll still see any you’ve played or picked.`, info.family === null || S.settings.family).replace('<input', `<input ${info.family === null ? 'disabled' : ''}`)}${sw('s-login', 'Start with Windows', 'Runs quietly in the tray so no session is missed.', info.login)}${backupBox()}<div><h3>Completion times</h3><p class="mute">${info.igdb ? `Connected to IGDB. Times found for ${games.filter(g => !g.own && kind(g.id)).length} of ${inSteam()} games.` : 'Connect IGDB to fill in how long each game takes.'}</p></div><div class="row">${info.igdb ? '<button class="btn" data-a="unigdb">Disconnect IGDB</button>' : '<button class="btn" data-a="igdb">Connect IGDB</button>'}</div><div><h3>Keyboard shortcuts</h3><p class="mute">1 to 5 switch tabs. N writes a note for the game you’re playing, or your main game.</p></div><div class="row"><button class="btn go" data-a="close">Done</button></div></div>`); }
 };
-document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) A[b.dataset.a](b.dataset.id, b); else if (e.target === $('#dlg') && !$('#dlg form')) $('#dlg').close(); });
-document.addEventListener('input', e => { const t = e.target; if (t.id === 'wk') { planWk = num(t.value); const f = finish(); $('#planhead').innerHTML = planHead(f); $('#planroad').innerHTML = planRoad(f); $('#rels').innerHTML = relList(f); $('#wkout').textContent = aWeek(planWk); t.setAttribute('aria-valuetext', aWeek(planWk) + (f.date ? ', finishing ' + until(f.date) : '')); } if (t.id === 'find') { q = t.value; shown = 120; $('#shelf').innerHTML = shelf(); } if (t.id === 'jq') { J.q = t.value; $('#jhow').hidden = !!J.q.trim(); $('#pages').innerHTML = pages(); } if (t.id === 'nextq') { $('#nextf').hidden = !!t.value.trim(); $('#nexts').innerHTML = hits(t.value); } if (t.id === 'pickq') $('#picks').innerHTML = choices(t.dataset.k, t.value); });
+$('#dlg').addEventListener('cancel', stash); addEventListener('pagehide', stash); // Esc, and Unhop itself closing
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'), nf = b?.closest('form[data-f=note]'); if (nf && (b.dataset.a === 'dellog' || (b.dataset.a === 'close' && !b.closest('.shut')))) { nf.dataset.done = 1; loose.drop(nf.dataset.key); } if (b) A[b.dataset.a](b.dataset.id, b); else if (e.target === $('#dlg') && !$('#dlg form')) $('#dlg').close(); });
+document.addEventListener('input', e => { const t = e.target; if (t.id === 'wk') { planWk = num(t.value); const f = finish(); $('#planhead').innerHTML = planHead(f); $('#planroad').innerHTML = planRoad(f); $('#rels').innerHTML = relList(f); $('#wkout').textContent = aWeek(planWk); t.setAttribute('aria-valuetext', aWeek(planWk) + (f.date ? ', finishing ' + until(f.date) : '')); } if (t.id === 'f-since') $('#since-say').textContent = againSay(num(t.form.dataset.id), t.value); if (t.id === 'find') { q = t.value; shown = 120; $('#shelf').innerHTML = shelf(); } if (t.id === 'jq') { J.q = t.value; $('#jhow').hidden = !!J.q.trim(); $('#pages').innerHTML = pages(); } if (t.id === 'nextq') { $('#nextf').hidden = !!t.value.trim(); $('#nexts').innerHTML = hits(t.value); } if (t.id === 'pickq') $('#picks').innerHTML = choices(t.dataset.k, t.value); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'r-t') { e.preventDefault(); A.find(); } });
 document.addEventListener('change', async e => {
   const t = e.target; if (t.id === 'wk') { const w = num(t.value), id = S.main; await change('', () => meta(id, { wk: w })); planWk = 0; $('#wk')?.focus({ preventScroll: true }); }
@@ -573,6 +597,7 @@ document.addEventListener('change', async e => {
 document.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target, v = i => $(i)?.value.trim() ?? '', k = f.dataset.mode, id = num(f.dataset.id), g = num(f.dataset.g);
   if (f.dataset.f === 'len') { const h = num(f.querySelector('input').value); change('Length saved', () => meta(id, { len: h })); }
+  if (f.dataset.f === 'again') { const t = +from(v('#f-since')); change('Counting from ' + until(new Date(t)), () => meta(id, { over: { min: Math.max(0, played(id) - since(id, t)), at: t } })); }
   if (f.dataset.f === 'igdb') {
     const b = f.querySelector('.go'), bad = $('#i-bad'); b.disabled = true; b.textContent = 'Connecting…'; bad.hidden = true;
     const r = await unhop.connect({ id: v('#i-id'), secret: v('#i-secret') });
@@ -581,12 +606,12 @@ document.addEventListener('submit', async e => {
   }
   if (f.dataset.f === 'note') {
     const did = v('#f-did'), next = v('#f-next'), m = num(v('#f-m')), pick = num(v('#f-g')), day = v('#f-day');
-    change('Note saved', () => {
+    f.dataset.done = 1; const ok = await change('Note saved', () => {
       if (k === 'jot') S.live ? S.draft = { did, next } : meta(g, { back: next });
       else if (k === 'plain') meta(g, { back: next });
       else if (k === 'add') S.log.push({ id: S.log.reduce((a, l) => Math.max(a, l.id), 0) + 1, g: pick, at: day === iso(day0()) ? Date.now() - m * 6e4 : +from(day) + 20 * 36e5, m, did, next });
       else { const l = S.log.find(l => l.id === id); if (l) Object.assign(l, { did, next }, m ? { m } : {}); }
-    });
+    }); if (ok) loose.drop(f.dataset.key); else delete f.dataset.done;
   }
   if (f.dataset.f === 'fin') {
     const i = num(f.dataset.i), old = fins(id)[i], day = v('#f-when'), at = !day ? 0 : old?.at && iso(new Date(old.at)) === day ? old.at : +from(day) + 12 * 36e5, rec = { at, stars: num(f.querySelector('[name=stars]:checked').value), say: v('#f-say') }, again = $('#f-again').checked;
@@ -610,14 +635,17 @@ document.addEventListener('keydown', e => {
 document.querySelector('.tabs').addEventListener('click', e => { if (e.target.closest('[aria-current]')) { e.preventDefault(); if (view === 'journal' && J.book) { J.book = 0; draw(); } scrollTo(0, 0); } }); // the tab you're on goes back to the top
 unhop.onState(v => {
   const rev = S?.rev; take(v); if (v.S.rev !== rev && Number($('#toast').dataset.rev || -1) !== v.S.rev) $('#toast').hidden = true; // Undo must not erase a session logged since
-  draw(); if (v.say) toast(v.say); if (v.ask) askFor(v.ask); if (v.open === 'week') A.week(); if (v.open === 'choose') A.choose('main'); if (v.open === 'note') S.live ? A.jot() : S.main || S.cozy ? A.note(S.main || S.cozy) : A.add();
+  draw(); if (v.say) toast(v.say); if (v.ask) askFor(v.ask); if (v.open === 'week') whenFree(A.week); if (v.open === 'choose') A.choose('main'); if (v.open === 'note' && !($('#dlg').open && $('#dlg form[data-f=note]'))) S.live ? A.jot() : S.main || S.cozy ? A.note(S.main || S.cozy) : A.add();
 });
+// Your week waits until you've finished with a form that's open.
+const whenFree = fn => $('#dlg').open && $('#dlg form') ? setTimeout(() => whenFree(fn), 300) : fn();
 // The note prompt. If you were mid-note when the game closed, keep what you typed; if another dialog is open, wait for it.
 function askFor(id) {
   const l = S.log.find(l => l.id === id), d = $('#dlg'), f = d.open && d.querySelector('form'); if (!l) return;
-  if (f && f.dataset.mode === 'jot') return noteForm({ ...l, did: $('#f-did').value, next: $('#f-next').value }, 'ask');
+  if (f && f.dataset.mode === 'jot') { f.dataset.done = 1; loose.drop(f.dataset.key); return noteForm({ ...l, did: $('#f-did').value, next: $('#f-next').value }, 'ask'); }
   if (f) return setTimeout(() => askFor(id), 300);
   noteForm(l, 'ask');
 }
 unhop.onLive(l => { if (S) { S.live = l; clock(); } });
+unhop.onKept(t => { if (S) S.backupAt = t; });
 unhop.get().then(v => { take(v); draw(); });

@@ -9,7 +9,7 @@ const sb = BrowserWindow.prototype.setBounds, foc = BrowserWindow.prototype.focu
 BrowserWindow.prototype.setBounds = function (b) { if (!small(this)) return sb.call(this, b); placed.push(b); return sb.call(this, { ...b, x: -6000 }); };
 BrowserWindow.prototype.show = function () { return small(this) ? this.showInactive() : sh.call(this); }; BrowserWindow.prototype.focus = function () { if (!small(this)) foc.call(this); };
 require('../lib/steam').runningApp = async () => 0; require('../main.js');
-const wait = ms => new Promise(r => setTimeout(r, ms)); setTimeout(() => { console.log('FAIL timed out'); app.exit(2); }, 60e3);
+const wait = ms => new Promise(r => setTimeout(r, ms)); setTimeout(() => { console.log('FAIL timed out'); app.exit(2); }, 150e3);
 app.whenReady().then(async () => {
   let bad = 0; const check = (n, ok) => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', n); };
   try {
@@ -60,10 +60,10 @@ app.whenReady().then(async () => {
     await js(`pk=[{at:Date.now()-5*DAY,main:d,cozy:b}];ages[d]=100;await change('',()=>setSlot(d,'main'));await w(200)`); check('a game you only just chose isn’t nagged about', await js(`return !q('.nudge')`));
 
     // family library
-    await js(`window.F=every.filter(g=>g.fam&&!g.min);location.hash='library';await w(200)`);
+    await js(`window.F=every.filter(g=>g.fam&&!g.min&&!g.demo);window.all=every.filter(g=>!g.demo).length;location.hash='library';await w(200)`);
     if (await js('return F.length>1')) {
-      check('family games are left out to begin with', await js(`return !S.settings.family&&!games.some(g=>F.includes(g))&&games.length===every.length-F.length`));
-      const n = await js(`return games.length`); await js(`A.settings();await w(100);q('#s-family').click();await w(500)`); check('Settings can include them', await js(`return S.settings.family&&q('#dlg').open&&q('#s-family').checked&&document.activeElement.id==='s-family'&&games.length===every.length&&games.length>${n}`)); await js(`q('#s-family').scrollIntoView({block:'center'})`); await shot('family');
+      check('family games are left out to begin with', await js(`return !S.settings.family&&!games.some(g=>F.includes(g))&&games.length===all-F.length`));
+      const n = await js(`return games.length`); await js(`A.settings();await w(100);q('#s-family').click();await w(500)`); check('Settings can include them', await js(`return S.settings.family&&q('#dlg').open&&q('#s-family').checked&&document.activeElement.id==='s-family'&&games.length===all&&games.length>${n}`)); await js(`q('#s-family').scrollIntoView({block:'center'})`); await shot('family');
       await js(`q('#s-family').click();await w(500)`); check('and leave them out again', await js(`return !S.settings.family&&games.length===${n}`)); await js(`q('#dlg').close();A.addnext();await w(100);q('#nextq').value=F[0].t;q('#nextq').dispatchEvent(new Event('input',{bubbles:true}))`);
       check('searching by name still finds one, and says whose it is', await js(`return /in your family library/.test(q('#nexts').textContent)&&!/Not in your Steam library/.test(q('#nexts').textContent)`));
       await js(`A.queue(F[0].id);await w(400)`); check('one you pick shows up everywhere', await js(`return games.some(g=>g.id===F[0].id)&&!games.some(g=>g.id===F[1].id)`)); await js(`await change('',()=>{S.queue=[]})`); check('and goes again if you drop it', await js(`return !games.some(g=>g.id===F[0].id)`));

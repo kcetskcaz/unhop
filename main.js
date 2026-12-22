@@ -1,6 +1,6 @@
 const { app, BrowserWindow, Tray, Menu, Notification, nativeImage, ipcMain, protocol, net, screen, shell, safeStorage, dialog } = require('electron');
 const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url');
-const steam = require('./lib/steam'), { fresh, tick, importHistory, reconcile, isSlot } = require('./lib/sessions'), store = require('./lib/store'), lengths = require('./lib/lengths'), milestones = require('./lib/milestones'), week = require('./ui/week'), backups = require('./lib/backup');
+const steam = require('./lib/steam'), { fresh, tick, importHistory, addDemos, reconcile, isSlot } = require('./lib/sessions'), store = require('./lib/store'), lengths = require('./lib/lengths'), milestones = require('./lib/milestones'), week = require('./ui/week'), backups = require('./lib/backup');
 
 if (process.env.UNHOP_DATA) app.setPath('userData', process.env.UNHOP_DATA); // separate data for testing
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -20,7 +20,7 @@ let fetching = false;
 async function refreshLengths(k = keys(), force) {
   if (!k || fetching) return; fetching = true;
   try {
-    const stale = force || Date.now() - L.at > 14 * 864e5, had = new Set(L.asked), ids = games.map(g => g.id).filter(i => stale || !had.has(i));
+    const stale = force || Date.now() - L.at > 14 * 864e5, had = new Set(L.asked), ids = games.filter(g => !g.demo).map(g => g.id).filter(i => stale || !had.has(i));
     if (!ids.length) return;
     const t = await lengths.lookup(k, ids);
     L = { at: stale ? Date.now() : L.at, asked: [...(stale ? [] : L.asked), ...ids], times: { ...L.times, ...t } };
@@ -83,7 +83,7 @@ function sync() {
   try {
     if (!dir) throw new Error('Steam was not found on this PC');
     ({ games, art, family } = steam.readLibrary(dir)); syncedAt = Date.now(); problem = '';
-    const log = steam.readLog(dir); importHistory(S, log.done, id => games.some(g => g.id === id));
+    const log = steam.readLog(dir); addDemos(S, log.done, id => games.some(g => g.id === id && g.demo)); importHistory(S, log.done, id => games.some(g => g.id === id));
     reconcile(S, games, Date.now(), log.open); refreshStory(); changed();
     refreshLengths().catch(e => console.error('lengths:', e.message));
   } catch (e) { problem = e.message; push(); }
@@ -109,11 +109,14 @@ function checkIn(now = Date.now()) {
   notify('Your week in Unhop', `${hm(tot)} played since Monday${S.main && by[S.main] ? `, ${hm(by[S.main])} of it on ${name(S.main)}` : ''}. Open Unhop to see how it went.`, () => show({ open: 'week' }));
 }
 
+let strange = 0; // a running game the library doesn't know yet, already looked for once
 let busy = false, beats = 0, owed = []; // sessions still to ask about
 async function watch() {
   if (busy) return; busy = true;
   try {
-    const was = !!S.live, r = tick(S, await steam.runningApp(), Date.now(), id => games.some(g => g.id === id), id => dir && steam.readLog(dir).open.get(id) || 0);
+    const now = await steam.runningApp();
+    if (now && now !== strange && !games.some(g => g.id === now)) { strange = now; sync(); } // installed since the last sync, as demos often are
+    const was = !!S.live, r = tick(S, now, Date.now(), id => games.some(g => g.id === id), id => dir && steam.readLog(dir).open.get(id) || 0);
     if (r.started && S.settings.remind) {
       const nx = nextOf(r.started);
       if (isSlot(S, r.started)) { if (nx) notify('Do this next in ' + name(r.started), nx); }
@@ -172,11 +175,11 @@ ipcMain.handle('get', view);
 // The page sends back the whole saved state; a stale copy is refused so it can't undo a session logged meanwhile.
 ipcMain.handle('save', (_, next) => {
   if (!next || next.v !== 1 || next.rev !== S.rev) return view();
-  S = { ...next, live: S.live, seen: S.seen, counted: S.counted, histTo: S.histTo, lastSync: S.lastSync, picks: S.picks, weekTold: S.weekTold, backupAt: S.backupAt, backupErr: S.backupErr, settings: { ...next.settings, backupDir: S.settings.backupDir }, rev: S.rev + 1 };
+  S = { ...next, live: S.live, seen: S.seen, counted: S.counted, histTo: S.histTo, lastSync: S.lastSync, demos: S.demos, picks: S.picks, weekTold: S.weekTold, backupAt: S.backupAt, backupErr: S.backupErr, settings: { ...next.settings, backupDir: S.settings.backupDir }, rev: S.rev + 1 };
   const p = S.picks.at(-1), q = S.picks.at(-2), same = x => x && x.main === S.main && x.cozy === S.cozy;
   if (same(q) && !same(p) && Date.now() - p.at < 30e3) S.picks.pop(); // put straight back, as with Undo
   else if (p ? !same(p) : S.main || S.cozy) S.picks.push({ at: Date.now(), main: S.main, cozy: S.cozy, ...(p?.main && p.main !== S.main && S.meta[p.main]?.st === 'finished' ? { done: true } : {}) });
-  save(); return view();
+  save(); clearTimeout(soon); soon = setTimeout(keepCopy, Number(process.env.UNHOP_SOON) || 10e3); return view();
 });
 ipcMain.handle('sync', () => { sync(); return view(); });
 ipcMain.handle('play', (_, id) => games.some(g => g.id === id) && shell.openExternal('steam://rungameid/' + Number(id)));
@@ -201,6 +204,12 @@ function backUp(now) {
   const was = S.backupErr;
   try { backups.write(dir, S); S.backupAt = Date.now(); S.backupErr = ''; changed(); } catch (e) { S.backupErr = e.code === 'ENOSPC' ? 'The drive is full.' : 'Unhop couldn’t write to that folder.'; console.error('backup:', e.message); if (was !== S.backupErr || now) changed(); }
 }
+// Ten seconds after your last change (UNHOP_SOON in tests), today's copy is brought up to date, so a note never waits for tomorrow. It's quiet unless it fails.
+let soon = 0;
+function keepCopy() {
+  clearTimeout(soon); soon = 0; const dir = S.settings.backupDir; if (!dir || !S.log.length) return; const was = S.backupErr;
+  try { backups.write(dir, S); S.backupAt = Date.now(); S.backupErr = ''; if (was) changed(); else { save(); if (win && !win.isDestroyed()) win.webContents.send('kept', S.backupAt); } } catch (e) { S.backupErr = e.code === 'ENOSPC' ? 'The drive is full.' : 'Unhop couldn’t write to that folder.'; console.error('backup:', e.message); if (was !== S.backupErr) changed(); }
+}
 // Only a folder or file picked in Windows' own window is used; the page can't name one.
 const pick = async o => process.env.UNHOP_DATA ? process.env.UNHOP_PICK : (await dialog.showOpenDialog(win, o)).filePaths[0];
 ipcMain.handle('backupDir', async () => {
@@ -224,12 +233,12 @@ ipcMain.handle('restoreYes', () => {
 
 async function refreshReleases() { // release dates slip, so check the tracked ones again
   let moved = false;
-  for (const r of [...S.rel]) if (r.app) try { const d = await store.details(r.app); const cur = S.rel.find(x => x.id === r.id); if (d?.date && cur && d.date !== cur.d) { cur.was = cur.d; cur.d = d.date; moved = true; } } catch { /* offline; try tomorrow */ }
+  for (const r of [...S.rel]) if (r.app) try { const d = await store.details(r.app); const cur = S.rel.find(x => x.id === r.id); if (cur && store.refresh(cur, d)) moved = true; } catch { /* offline; try tomorrow */ }
   if (moved) changed();
 }
 
 app.on('second-instance', () => show());
-app.on('before-quit', () => { quitting = true; });
+app.on('before-quit', () => { quitting = true; if (soon) keepCopy(); });
 app.on('window-all-closed', () => {});
 app.whenReady().then(async () => {
   protocol.handle('art', req => {

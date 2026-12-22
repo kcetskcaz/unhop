@@ -5,5 +5,6 @@ contextBridge.exposeInMainWorld('unhop', {
   backupDir: call('backupDir'), backupNow: call('backupNow'), backupOff: call('backupOff'), restorePick: call('restorePick'), restoreYes: call('restoreYes'),
   feats: call('feats'), look: call('look'), panel: call('panel'), panelFit: call('panelFit'), panelDo: call('panelDo'),
   onLive: fn => { ipcRenderer.on('live', (_, v) => fn(v)); },
+  onKept: fn => { ipcRenderer.on('kept', (_, v) => fn(v)); },
   onState: fn => { ipcRenderer.on('state', (_, v) => fn(v)); }
 });

@@ -1,6 +1,7 @@
-// npm run build: makes dist/Unhop/Unhop.exe from the Electron already in node_modules. Downloads nothing.
-const fs = require('node:fs'), path = require('node:path');
-const out = path.join(__dirname, 'dist', 'Unhop'), res = path.join(out, 'resources', 'app');
+// npm run build: makes Unhop.exe from the Electron already in node_modules. Downloads nothing.
+// It goes in the Apps folder of your user folder, outside OneDrive (UNHOP_APPS picks another place). The version it replaces is kept in "Unhop previous".
+const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
+const apps = process.env.UNHOP_APPS || path.join(os.homedir(), 'Apps'), done = path.join(apps, 'Unhop'), old = path.join(apps, 'Unhop previous'), out = path.join(apps, 'Unhop building'), res = path.join(out, 'resources', 'app');
 fs.rmSync(out, { recursive: true, force: true });
 fs.cpSync(path.join(__dirname, 'node_modules', 'electron', 'dist'), out, { recursive: true });
 fs.renameSync(path.join(out, 'electron.exe'), path.join(out, 'Unhop.exe'));
@@ -9,4 +10,8 @@ for (const f of ['main.js', 'preload.js', 'lib', 'ui']) fs.cpSync(path.join(__di
 const { name, productName, version, main } = require('./package.json');
 fs.writeFileSync(path.join(res, 'package.json'), JSON.stringify({ name, productName, version, main }));
 console.log(require('node:child_process').execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'tools', 'set-icon.ps1'), '-Exe', path.join(out, 'Unhop.exe'), '-Ico', path.join(__dirname, 'ui', 'unhop.ico')], { encoding: 'utf8' }).trim());
-console.log('Built ' + path.join(out, 'Unhop.exe'));
+if (fs.existsSync(done)) {
+  fs.rmSync(old, { recursive: true, force: true });
+  try { fs.renameSync(done, old); } catch { console.error('Unhop is running, so the new version is waiting in ' + out + '. Quit Unhop from the tray and build again.'); process.exit(1); }
+}
+fs.renameSync(out, done); console.log('Built ' + path.join(done, 'Unhop.exe'));
