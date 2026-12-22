@@ -22,8 +22,8 @@ app.whenReady().then(async () => {
     await js(`${card('c')}.querySelector('.nope').click();await w(300)`);
     check('one click marks a game not for me, and it leaves All', await js(`return M(c).st==='done'&&!${card('c')}&&!q('#dlg').open`));
     await js(`const f=q('#find');f.value=G(c).t;f.dispatchEvent(new Event('input',{bubbles:true}));await w(100)`); check('searching still finds it', await js(`return !!${card('c')}`));
-    await js(`const f=q('#find');f.value='';f.dispatchEvent(new Event('input',{bubbles:true}));q('[data-a=filter][data-id=done]').click();await w(200)`);
-    check('it’s under Not for me, with the button on', await js(`return ${card('c')}?.querySelector('.nope').getAttribute('aria-pressed')==='true'`));
+    await js(`const f=q('#find');f.value='';f.dispatchEvent(new Event('input',{bubbles:true}));q('[data-a=filter][data-id=hidden]').click();await w(200)`);
+    check('it’s in Hidden under Not for me, with the button on', await js(`return ${card('c')}?.querySelector('.nope').getAttribute('aria-pressed')==='true'`));
     await js(`${card('c')}.querySelector('.nope').click();await w(300);q('[data-a=filter][data-id=all]').click();await w(200)`); check('a second click brings it back', await js(`return M(c).st===''&&!!${card('c')}`));
     await js(`${card('d')}.querySelector('.nope').click();await w(300);q('#toast button').click();await w(300)`); check('Undo works', await js(`return M(d).st!=='done'&&!!${card('d')}`));
 

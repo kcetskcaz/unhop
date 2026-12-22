@@ -15,7 +15,7 @@ Unhop notices when a Steam game opens and closes. It logs the session and asks f
 The other pages:
 
 - Journal has every note you've written, by game or by date, with a search.
-- Library has your Steam games and any you add by hand.
+- Library has your Steam games and any you add by hand. Its Backlog tab is a list of what to play later, in your order.
 - Releases tracks upcoming games and works out whether you'd finish your main game before they come out.
 - Stats has your focus score, how often you hop between main games, and what you tend to finish.
 
