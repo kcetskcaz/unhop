@@ -1,7 +1,8 @@
-// npm run build: makes Unhop.exe from the Electron already in node_modules. Downloads nothing.
+// npm run build: makes Unhop.exe from the Electron in node_modules, fetching that first if npm hasn't yet.
 // It goes in the Apps folder of your user folder, outside OneDrive (UNHOP_APPS picks another place). The version it replaces is kept in "Unhop previous".
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const apps = process.env.UNHOP_APPS || path.join(os.homedir(), 'Apps'), done = path.join(apps, 'Unhop'), old = path.join(apps, 'Unhop previous'), out = path.join(apps, 'Unhop building'), res = path.join(out, 'resources', 'app');
+require('node:child_process').execFileSync(process.execPath, [require.resolve('electron/install.js')], { stdio: 'inherit' }); // does nothing if it's already there
 fs.rmSync(out, { recursive: true, force: true });
 fs.cpSync(path.join(__dirname, 'node_modules', 'electron', 'dist'), out, { recursive: true });
 fs.renameSync(path.join(out, 'electron.exe'), path.join(out, 'Unhop.exe'));

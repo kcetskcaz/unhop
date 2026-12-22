@@ -1,0 +1,55 @@
+# Pushing a version tag such as v0.3.0 builds Unhop and puts it in a draft release, which only you can see until you publish it.
+# Pull requests that touch the build make the app and check that it opens, and release nothing.
+name: Release
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths: [.github/workflows/release.yml, build.js, tools/set-icon.ps1, test/built.js, package.json, package-lock.json]
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.ref }}
+defaults:
+  run:
+    shell: bash
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      UNHOP_APPS: ${{ github.workspace }}\out
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the list of changes needs the history
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - name: Take the version from the tag
+        if: github.ref_type == 'tag'
+        run: |
+          [[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$GITHUB_REF_NAME should look like v0.3.0"; exit 1; }
+          npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Check that the built app opens
+        run: node test/built.js out/Unhop/Unhop.exe
+      - name: Zip it
+        shell: pwsh
+        run: Compress-Archive -Path out/Unhop -DestinationPath Unhop.zip
+      - name: Make the draft release
+        if: github.ref_type == 'tag'
+        run: |
+          tag=$GITHUB_REF_NAME; zip="Unhop-$tag.zip"; mv Unhop.zip "$zip"
+          last=$(git describe --tags --abbrev=0 --match 'v*' "$tag^" 2>/dev/null || true)
+          {
+            echo "## Changes"; echo
+            git log --no-merges --format='- %s' "${last:+$last..}$tag"
+            echo; echo "## Installing"; echo
+            echo "Download $zip and unzip it. If Unhop is already running, quit it from the tray. Then replace your old Unhop folder with the new one and open Unhop.exe. Your notes and settings are kept somewhere else, so they stay as they are."
+            echo; echo "Windows may say it doesn't recognize the app. Choose More info, then Run anyway."
+          } > notes.md
+          gh release create "$tag" "$zip" --draft --verify-tag --title "Unhop ${tag#v}" --notes-file notes.md
