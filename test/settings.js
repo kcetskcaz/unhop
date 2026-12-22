@@ -15,13 +15,20 @@ app.whenReady().then(async () => {
     const saved = () => JSON.parse(fs.readFileSync(path.join(out, 'unhop.json'), 'utf8')).settings;
     // two games from a pretend Steam family, kept through every save
     await js(`await change('',()=>{S.log=[{id:1,g:5,at:Date.now()-36e5,m:40,did:'x',next:''}]});const keep=take;window.fam=2;window.take=v=>{keep(v);info.family=fam};info.family=fam;A.settings();await w(200)`);
-    check('five groups, in order', await js(`return qa('.prefs h3').map(x=>x.textContent).join()==='Notes and reminders,Library,Startup and backups,Keyboard shortcuts,About'`));
+    check('six groups, in order', await js(`return qa('.prefs h3').map(x=>x.textContent).join()==='Appearance,Notes and reminders,Library,Startup and backups,Keyboard shortcuts,About'`));
     check('About has the version from package.json', await js(`return q('#about h4').textContent`) === 'Version ' + require('../package.json').version);
     check('and where your data is', (await js(`return q('#about p').textContent`)).endsWith(app.getPath('userData')));
     for (const k of ['popup', 'popupAll', 'remind', 'week', 'family', 'updates']) {
       const was = await js(`return S.settings.${k}`); await js(`q('label[for=s-${k}]').click();await w(250)`); const flip = saved()[k];
       await js(`q('#s-${k}').click();await w(250)`); check(`the ${k} switch saves on and off`, flip === !was && saved()[k] === was);
     }
+    const theme = v => js(`A.settings();q('input[name=theme][value=${v}]').click();await w(250);return getComputedStyle(document.body).backgroundColor`);
+    check('the theme starts on Match Windows', await js(`return q('input[name=theme]:checked').value==='system'`));
+    check('Light turns the page white', await theme('light') === 'rgb(255, 255, 255)' && nativeTheme.themeSource === 'light' && saved().theme === 'light');
+    check('Dark turns it dark, and stays picked', await theme('dark') === 'rgb(24, 26, 31)' && saved().theme === 'dark' && await js(`A.settings();return q('input[name=theme]:checked').value==='dark'`));
+    await theme('system'); check('Match Windows hands it back', nativeTheme.themeSource === 'system'); nativeTheme.themeSource = 'dark';
+    const fonts = `await document.fonts.ready;return ['Figtree','Gabarito'].every(n=>[...document.fonts].some(f=>f.family===n&&f.status==='loaded'))`; check('the fonts come from the app', await js(fonts));
+    const tray = new BrowserWindow({ show: false, webPreferences: { preload: path.join(__dirname, '..', 'preload.js'), sandbox: true } }); await tray.loadFile(path.join(__dirname, '..', 'ui', 'tray.html')); await wait(300); check('in the tray panel too', await tray.webContents.executeJavaScript(`(async()=>{${fonts}})()`)); tray.destroy();
     await js(`A.settings();q('#s-popup').click();await w(200)`); check('asking about every game needs asking to be on', await js(`return q('#s-popupAll').disabled`));
     await js(`A.settings();await w(50)`); check('and still does when Settings is opened again', await js(`return q('#s-popupAll').disabled&&q('#s-popupAll').checked`)); await js(`q('#s-popup').click();await w(200)`); check('then comes back', await js(`return !q('#s-popupAll').disabled`));
     await js(`q('#s-login').click();await w(200)`); check('Start with Windows is passed on', login === true && await js(`return info.login`));
