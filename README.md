@@ -2,9 +2,9 @@
 
 [![Tests](https://github.com/kcetskcaz/unhop/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/kcetskcaz/unhop/actions/workflows/tests.yml) [![Latest release](https://img.shields.io/github/v/release/kcetskcaz/unhop?label=release)](https://github.com/kcetskcaz/unhop/releases/latest) [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-I kept hopping between games, then forgetting the story and starting over. It burned me out, and I never felt like I was making a dent in my backlog.
+I kept hopping between games, then forgetting the story and either starting over or giving up. It burned me out, and I never felt like I was making a dent in my backlog.
 
-I made unhop to organize that backlog, keep me focused on a couple games at a time, and remind me what I was doing when one sits on the shelf for a couple weeks because...life happens.
+Unhop helps you focus on a couple games at a time and organize your Steam backlog. You can also jot down what you last did in a game, in case you have to put it down for a few weeks because...life.
 
 ![The Playing page with God of War as the main game and Coral Island as the cozy game](docs/playing.png)
 
