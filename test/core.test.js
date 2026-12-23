@@ -288,6 +288,18 @@ test('a pick changed within five minutes is ignored, the first one never is, and
 test('updates compare versions by number', () => {
   const { newer } = require('../lib/update'); assert.ok(newer('0.3.10', '0.3.9')); assert.ok(newer('v1.0.0', '0.9.9')); assert.ok(!newer('0.3.0', '0.3.0')); assert.ok(!newer('0.2.9', '0.3.0')); assert.ok(!newer('nonsense', '0.3.0'));
 });
+test('release notes are the latest version’s changes, without the install steps', async t => {
+  const U = require('../lib/update'), r = { tag_name: 'v0.3.9', draft: false, prerelease: false, published_at: '2026-12-01T00:00:00Z', body: '## Changes\r\n\r\n- One\r\n- **Two** in [Settings](https://example.com)\r\n\r\n## Installing\r\n\r\nDownload it.' }; let answer; t.mock.method(globalThis, 'fetch', async () => answer);
+  answer = Response.json(r); assert.deepEqual(await U.notes(), { version: '0.3.9', at: r.published_at, lines: [{ item: true, t: 'One' }, { item: true, t: 'Two in Settings' }] });
+  answer = Response.json({ ...r, body: null }); assert.deepEqual((await U.notes()).lines, []); answer = Response.json({ ...r, draft: true }); assert.equal(await U.notes(), null);
+  answer = new Response('', { status: 404 }); assert.equal(await U.notes(), null); answer = new Response('', { status: 500 }); await assert.rejects(U.notes());
+});
+test('a release lists what’s new from its pull requests, as plain text', () => {
+  const { whatsNew, pulls, list } = require('../tools/notes');
+  assert.deepEqual(pulls('Fix a typo\nMerge pull request #12 from a/b\nAdd a thing (#9)\nMerge pull request #12 from a/b'), [12, 9]);
+  assert.deepEqual(whatsNew('Hi\r\n\r\n## What’s new\r\n\r\n<!-- - a hint -->\r\n- **One** for [you](https://example.com)\r\n- <img src=x onerror=y>Two, thanks @someone\r\n\r\n## Details\r\n\r\n- Not this'), ['One for you', 'Two, thanks someone']);
+  assert.deepEqual(whatsNew("## What's new\n- Last part"), ['Last part']); assert.deepEqual(whatsNew(null), []); assert.deepEqual(whatsNew('- Loose'), []); assert.equal(list([]), '- Small fixes.');
+});
 test('only a published release with a checked setup exe is offered, and a damaged download is thrown away', async t => {
   const U = require('../lib/update'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unhop-update-')), body = Buffer.from('pretend setup'), sha = require('node:crypto').createHash('sha256').update(body).digest('hex'); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const asset = { name: 'Unhop-Setup-0.4.0.exe', size: body.length, digest: 'sha256:' + sha, browser_download_url: U.PAGE + '/download/v0.4.0/Unhop-Setup-0.4.0.exe' }, out = { tag_name: 'v0.4.0', draft: false, prerelease: false, assets: [asset] };

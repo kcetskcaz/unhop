@@ -60,7 +60,7 @@ app.whenReady().then(async () => {
     await js(`pk=[{at:Date.now()-5*DAY,main:d,cozy:b}];ages[d]=100;await change('',()=>setSlot(d,'main'));await w(200)`); check('a game you only just chose isn’t nagged about', await js(`return !q('.nudge')`));
 
     // family library
-    await js(`window.F=every.filter(g=>g.fam&&!g.min&&!g.demo);window.all=every.filter(g=>!g.demo).length;location.hash='library';await w(200)`);
+    await js(`window.F=every.filter(g=>g.fam&&!g.min&&!g.demo);window.all=every.filter(g=>!g.demo).length;filter='all';location.hash='library';await w(200)`);
     if (await js('return F.length>1')) {
       check('family games are left out to begin with', await js(`return !S.settings.family&&!games.some(g=>F.includes(g))&&games.length===all-F.length`));
       const n = await js(`return games.length`); await js(`A.settings();await w(100);q('#s-family').click();await w(500)`); check('Settings can include them', await js(`return S.settings.family&&q('#dlg').open&&q('#s-family').checked&&document.activeElement.id==='s-family'&&games.length===all&&games.length>${n}`)); await js(`q('#s-family').scrollIntoView({block:'center'})`); await shot('family');
@@ -71,7 +71,7 @@ app.whenReady().then(async () => {
     } else console.log('note: no unplayed family games here, so the setting was not checked');
 
     // library and journal
-    await js(`location.hash='library';await w(300)`); check('library rows are even: one-line names, hours and progress', await js(`const C=qa('.card'),h=C.map(x=>x.querySelector('.t').getBoundingClientRect().height),A=C.find(x=>+x.querySelector('.game').dataset.id===a),F=C.find(x=>+x.querySelector('.game').dataset.id===c);return Math.max(...h)-Math.min(...h)<1&&C.every(x=>x.querySelector('small').scrollWidth<=x.querySelector('small').clientWidth+1)&&/10h played20%/.test(A.textContent)&&A.querySelector('.meter b').style.width==='20%'&&!F.querySelector('.meter')`)); await shot('library');
+    await js(`filter='all';location.hash='library';await w(300)`); check('library rows are even: one-line names, hours and progress', await js(`const C=qa('.card'),h=C.map(x=>x.querySelector('.t').getBoundingClientRect().height),A=C.find(x=>+x.querySelector('.game').dataset.id===a),F=C.find(x=>+x.querySelector('.game').dataset.id===c);return Math.max(...h)-Math.min(...h)<1&&C.every(x=>x.querySelector('small').scrollWidth<=x.querySelector('small').clientWidth+1)&&/10h played20%/.test(A.textContent)&&A.querySelector('.meter b').style.width==='20%'&&!F.querySelector('.meter')`)); await shot('library');
     await js(`await change('',()=>{for(let i=0;i<30;i++)S.log.push({id:100+i,g:a,at:Date.now()-(i*7+4)*DAY,m:30+i,did:'',next:''})});featsHad.set(a,{at:info.syncedAt,L:[...Array(11)].map((_,i)=>({n:'Beat '+i,d:'Did it.',at:Date.now()-i*DAY,story:i!==3,end:i===0}))});A.book(a);await w(300)`);
     check('a game’s page shows your run and its story milestones', await js(`const s=q('.gp aside');return /31 sessions over \\d+ months/.test(s.textContent)&&qa('.runbars li').length>=7&&s.querySelectorAll('.beats2')[0].children.length===8&&/Show 2 earlier/.test(s.textContent)&&!/Beat 3/.test(s.textContent)&&s.querySelectorAll('li.end').length===1`)); await shot('journal');
     check('dates more than ten months back carry their year', await js(`return /, 20\\d\\d$/.test(when(Date.now()-500*DAY))&&!/20\\d\\d/.test(when(Date.now()-20*DAY))`));

@@ -5,9 +5,10 @@ on:
   push:
     tags: ['v*']
   pull_request:
-    paths: [.github/workflows/release.yml, build.js, tools/set-icon.ps1, tools/setup.iss, lib/update.js, test/built.js, test/setup.js, package.json, package-lock.json]
+    paths: [.github/workflows/release.yml, build.js, tools/set-icon.ps1, tools/setup.iss, tools/notes.js, lib/update.js, test/built.js, test/setup.js, package.json, package-lock.json]
 permissions:
   contents: write
+  pull-requests: read # the list of changes comes from them
 concurrency:
   group: release-${{ github.ref }}
 defaults:
@@ -54,7 +55,7 @@ jobs:
           last=$(git describe --tags --abbrev=0 --match 'v*' "$tag^" 2>/dev/null || true)
           {
             echo "## Changes"; echo
-            git log --no-merges --format='- %s' "${last:+$last..}$tag"
+            node tools/notes.js "$GITHUB_REPOSITORY" "$tag" $last
             echo; echo "## Installing"; echo
             echo "Download $setup and run it. It adds Unhop to the Start menu, or updates the Unhop you already have. Your notes and settings stay as they are."
             echo; echo "Windows may say it doesn't recognize the app. Choose More info, then Run anyway."

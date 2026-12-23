@@ -13,22 +13,27 @@ app.whenReady().then(async () => {
     // everything gets a length, so the dates can be worked out
     await js(`const T=Object.fromEntries(games.map(g=>[g.id,{h:Math.round(g.min*1.5)+600,n:g.min*2+1200,c:g.min*3+2400}])),keep=take;window.take=v=>{keep(v);info.times=T;info.story={}};info.times=T;info.story={};
       const g=[...games].filter(g=>g.hero&&g.min>120&&!noEnd(g)&&!versus(g)).sort((a,b)=>b.last-a.last);[window.a,window.b]=g.map(x=>x.id);window.Q=g.slice(2,8).map(x=>x.id);
-      await change('',()=>{setSlot(a,'main');setSlot(b,'cozy');S.queue=[...Q]});location.hash='library';await w(300);A.filter('queue');await w(200)`);
-    check('the tabs', await js(`return qa('.chips [data-a=filter]').map(x=>x.textContent).join()==='All,Playing,Backlog,Finished,Hidden'`));
-    check('three up next, the rest after that', await js(`return qa('.soon li').length===3&&qa('.later li').length===3&&q('.later b').textContent==='4'`)); await shot('backlog');
-    check('start dates run in order', await js(`const D=starts(Q.slice(0,3));return D.every(Boolean)&&+D[0]<+D[1]&&+D[1]<+D[2]&&qa('.soon li').every((x,i)=>x.textContent.includes(until(D[i])))`));
-    check('and use the same time left as the label', await js(`return Q.slice(0,3).every((id,i)=>qa('.soon li')[i].textContent.toLowerCase().includes('about '+hrs(planLeft(id))))&&gap(starts(Q.slice(0,3))[1],starts(Q.slice(0,3))[0])===daysFor(planLeft(Q[0]),finish().wk)`));
-    await js(`q('.later [data-a=top]').click();await w(300)`); check('a game can jump to the top', await js(`return S.queue.join()===[Q[3],Q[0],Q[1],Q[2],Q[4],Q[5]].join()`));
-    await js(`q('.soon [data-a=down]').click();await w(300)`); check('and move down one', await js(`return S.queue[0]===Q[0]&&S.queue[1]===Q[3]`));
-    await js(`qa('.soon [data-a=up]')[1].click();await w(300)`); check('and up one', await js(`return S.queue[0]===Q[3]`)); check('the ends can’t move further', await js(`return q('.soon [data-a=up]').disabled&&qa('.later [data-a=down]').at(-1).disabled`));
-    await js(`q('.later [data-a=unqueue]').click();await w(300)`); check('a game can be taken out', await js(`return S.queue.length===5&&!S.queue.includes(Q[2])`));
+      await change('',()=>{setSlot(a,'main');setSlot(b,'cozy');S.queue=[...Q]});location.hash='library';await w(300);A.filter('picks');await w(200)`);
+    check('the tabs', await js(`return qa('.chips [data-a=filter]').map(x=>x.textContent).join()==='My Picks,Finished,All,Hidden'`));
+    check('your two games are beside the backlog', await js(`return qa('.pick2').map(x=>+x.dataset.id).join()===[a,b].join()&&qa('.later li').length===6&&qa('.later .nx').length===3&&qa('.later b').map(x=>x.textContent).join()==='1,2,3,4,5,6'`)); await shot('backlog');
+    check('searching there looks through every game', await js(`const f=q('#find'),g=games.find(g=>status(g)==='started'||status(g)==='new');f.value=g.t;f.dispatchEvent(new Event('input',{bubbles:true}));const ok=seen().includes(g.id)&&!q('.later');f.value='';f.dispatchEvent(new Event('input',{bubbles:true}));return ok&&qa('.later li').length===6`));
+    check('a filter covers both sides', await js(`A.only('cozy');const L=qa('.pick2,.later li').map(x=>+(x.dataset.id||x.dataset.drag)),ok=L.includes(b)&&L.every(i=>cozy(G(i)));A.only('cozy');return ok`));
+    await js(`await change('',()=>{S.cozy=0})`); check('an empty place offers a choice', await js(`return !!q('.pick2.none [data-a=choose][data-id=cozy]')`)); await js(`await change('',()=>setSlot(b,'cozy'))`);
+    check('start dates run in order', await js(`const D=starts(Q.slice(0,3));return D.every(Boolean)&&+D[0]<+D[1]&&+D[1]<+D[2]&&qa('.later .nx').every((x,i)=>x.textContent.includes(until(D[i])))`));
+    check('and use the same time left as the label', await js(`return Q.slice(0,3).every((id,i)=>qa('.later .nx')[i].textContent.toLowerCase().includes('about '+hrs(planLeft(id))))&&gap(starts(Q.slice(0,3))[1],starts(Q.slice(0,3))[0])===daysFor(planLeft(Q[0]),finish().wk)`));
+    await js(`qa('.later [data-a=top]')[3].click();await w(300)`); check('a game can jump to the top', await js(`return S.queue.join()===[Q[3],Q[0],Q[1],Q[2],Q[4],Q[5]].join()`));
+    await js(`q('.later [data-a=down]').click();await w(300)`); check('and move down one', await js(`return S.queue[0]===Q[0]&&S.queue[1]===Q[3]`));
+    await js(`qa('.later [data-a=up]')[1].click();await w(300)`); check('and up one', await js(`return S.queue[0]===Q[3]`)); check('the ends can’t move further', await js(`return q('.later [data-a=up]').disabled&&q('.later [data-a=top]').disabled&&qa('.later [data-a=down]').at(-1).disabled`));
+    await js(`qa('.later [data-a=unqueue]')[3].click();await w(300)`); check('a game can be taken out', await js(`return S.queue.length===5&&!S.queue.includes(Q[2])`));
 
     // dragging, and the first three
-    await js(`window.pull=async(i,j)=>{const L=qa('[data-drag]'),dt=new DataTransfer(),ev=(t,x)=>x.dispatchEvent(new DragEvent(t,{bubbles:true,cancelable:true,dataTransfer:dt}));ev('dragstart',L[i]);const ok=!ev('dragover',L[j]),line=L[j].className;ev('drop',L[j]);ev('dragend',L[i]);await w(300);return ok&&line};window.was=[...S.queue]`);
-    check('dragging down lands after the game it’s dropped on', await js(`const l=await pull(0,3);return l==='after'&&S.queue.join()===[was[1],was[2],was[3],was[0],was[4]].join()`));
-    check('dragging up lands before it', await js(`const l=await pull(3,0);return l==='before'&&S.queue.join()===was.join()`));
-    check('dropping a game on itself does nothing', await js(`const l=await pull(1,1);return !l&&S.queue.join()===was.join()&&!q('.held,.before,.after')`));
-    await js(`qa('.soon [data-a=unqueue]')[1].click();await w(300)`); check('one of the first three can be taken out', await js(`return S.queue.length===4&&!S.queue.includes(was[1])`));
+    await js(`window.order=()=>qa('.later li').map(x=>+x.dataset.drag);window.pull=async(i,j,end='drop')=>{const L=qa('.later li'),li=L[i],dt=new DataTransfer(),r=L[j].getBoundingClientRect(),y=j>i?r.bottom-4:r.top+4,ev=(t,x)=>x.dispatchEvent(new DragEvent(t,{bubbles:true,cancelable:true,dataTransfer:dt,clientX:r.left+40,clientY:y}));ev('dragstart',li);await w(20);window.moving=!!q('.moving .held');const ok=!ev('dragover',L[j]);window.laid=order();window.slid=document.getAnimations().some(a=>a.effect.target.matches('.later li'));window.nums=qa('.later b').map(x=>x.textContent).join();if(end==='drop')ev('drop',li);ev('dragend',li);await w(400);return ok};window.was=[...S.queue]`);
+    check('the other games make room while you drag', await js(`const ok=await pull(0,3);return ok&&moving&&laid.join()===[was[1],was[2],was[3],was[0],was[4]].join()&&nums==='1,2,3,4,5'&&(slid||matchMedia('(prefers-reduced-motion:reduce)').matches)`));
+    check('and it lands there', await js(`return S.queue.join()===laid.join()&&order().join()===laid.join()&&!q('.held,.moving')`));
+    check('dragging up works too', await js(`await pull(3,0);return S.queue.join()===was.join()&&order().join()===was.join()`));
+    check('letting go outside the list puts it back', await js(`await pull(0,2,'away');return laid[0]!==was[0]&&S.queue.join()===was.join()&&order().join()===was.join()&&!q('.held,.moving')`));
+    check('dropping a game on itself does nothing', await js(`const rev=S.rev;await pull(1,1);return S.rev===rev&&S.queue.join()===was.join()&&!q('.held')`));
+    await js(`qa('.later [data-a=unqueue]')[1].click();await w(300)`); check('one of the first three can be taken out', await js(`return S.queue.length===4&&!S.queue.includes(was[1])`));
 
     // a game's details, and finished covers
     check('the rarely used buttons wait under More', await js(`A.open(S.queue[0]);await w(200);const v=x=>x.checkVisibility(),h=q('#dlg [data-a=hide]'),n=[...q('#dlg').querySelectorAll('.btn')].filter(v).length,was=v(h);qa('#dlg summary').at(-1).click();await w(100);return !was&&v(h)&&n<=6&&qa('#dlg [data-a=close]').length===1`)); await shot('details');
@@ -58,7 +63,7 @@ app.whenReady().then(async () => {
     await js(`window.kept=JSON.stringify(S);await change('',()=>{S.log=[];S.picks=[];for(const k in S.meta)S.meta[k]={}});location.hash='stats';await w(300)`); check('with nothing played, Stats says how it fills in', await js(`return q('#view h1').textContent==='Nothing to show yet'&&!q('.plot,.figs')`)); await shot('stats-empty');
     await js(`await change('',()=>{S={...JSON.parse(kept),rev:S.rev}})`);
     check('saved to disk', JSON.parse(fs.readFileSync(path.join(out, 'unhop.json'), 'utf8')).main === 0);
-    await js(`await change('',()=>{setSlot(a,'main');S.queue=Q.slice(0,5)});location.hash='library';A.filter('queue')`); win.setSize(600, 900); await wait(500); check('no sideways scroll when narrow', await js('return document.documentElement.scrollWidth<=innerWidth')); await shot('narrow');
+    await js(`await change('',()=>{setSlot(a,'main');S.queue=Q.slice(0,5)});location.hash='library';A.filter('picks')`); win.setSize(600, 900); await wait(500); check('no sideways scroll when narrow', await js('return document.documentElement.scrollWidth<=innerWidth')); await shot('narrow');
   } catch (e) { check(String(e), false); }
   app.exit(bad ? 1 : 0);
 });

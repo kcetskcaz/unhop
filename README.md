@@ -37,7 +37,7 @@ You need [Node.js](https://nodejs.org). Run `npm install`, then `npm start`.
 1. Run `npm run test:all`.
 2. In GitHub Desktop's History, right-click the commit, choose Create Tag and name it like `v0.3.0`.
 3. Click Push origin. GitHub builds a draft release.
-4. Check the draft and publish it.
+4. Check the draft and publish it. Its notes come from the "What's new" list in each pull request.
 
 Updates only work while this repo is public. If it moves, change `REPO` in `lib/update.js`.
 

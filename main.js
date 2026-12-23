@@ -260,6 +260,7 @@ async function checkUpdate(asked) {
 }
 ipcMain.handle('updateCheck', () => { checkUpdate(true); });
 ipcMain.handle('updateNotes', () => { shell.openExternal(updates.PAGE); });
+ipcMain.handle('releaseNotes', () => updates.notes().catch(e => { console.error('notes:', e.message); return { failed: true }; }));
 ipcMain.handle('updateNow', async () => {
   if (up.state !== 'ready' || S.live) return; const r = rel; sayUp({ state: 'installing', version: r.version });
   try {
