@@ -288,6 +288,12 @@ test('a pick changed within five minutes is ignored, the first one never is, and
 test('updates compare versions by number', () => {
   const { newer } = require('../lib/update'); assert.ok(newer('0.3.10', '0.3.9')); assert.ok(newer('v1.0.0', '0.9.9')); assert.ok(!newer('0.3.0', '0.3.0')); assert.ok(!newer('0.2.9', '0.3.0')); assert.ok(!newer('nonsense', '0.3.0'));
 });
+test('release notes skip drafts and the install steps', async t => {
+  const U = require('../lib/update'), r = (tag_name, body, o) => ({ tag_name, body, published_at: '2026-12-01T00:00:00Z', draft: false, prerelease: false, ...o }); let answer; t.mock.method(globalThis, 'fetch', async () => answer);
+  answer = Response.json([r('v0.3.9', '## Changes\r\n\r\n- One\r\n- **Two** in [Settings](https://example.com)\r\n\r\n## Installing\r\n\r\nDownload it.'), r('v0.3.10', 'Just words'), r('v0.5.0', '- No', { draft: true }), r('beta', '- No'), r('v0.1.0', null)]);
+  const L = await U.notes(); assert.deepEqual(L.map(x => x.version), ['0.3.10', '0.3.9', '0.1.0']); assert.deepEqual(L[1].lines, [{ item: true, t: 'One' }, { item: true, t: 'Two in Settings' }]); assert.deepEqual(L[0].lines, [{ item: false, t: 'Just words' }]); assert.deepEqual(L[2].lines, []);
+  answer = new Response('', { status: 500 }); await assert.rejects(U.notes());
+});
 test('only a published release with a checked setup exe is offered, and a damaged download is thrown away', async t => {
   const U = require('../lib/update'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unhop-update-')), body = Buffer.from('pretend setup'), sha = require('node:crypto').createHash('sha256').update(body).digest('hex'); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const asset = { name: 'Unhop-Setup-0.4.0.exe', size: body.length, digest: 'sha256:' + sha, browser_download_url: U.PAGE + '/download/v0.4.0/Unhop-Setup-0.4.0.exe' }, out = { tag_name: 'v0.4.0', draft: false, prerelease: false, assets: [asset] };

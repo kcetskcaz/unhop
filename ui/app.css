@@ -333,6 +333,8 @@ dialog:has(.prefs){width:min(940px,calc(100vw - 24px))}
 .seg label:has(:checked){background:var(--ink);color:var(--bg)}.seg label:has(:focus-visible){outline:3px solid var(--main-mark);outline-offset:2px}
 @media(forced-colors:active){.seg label:has(:checked){outline:2px solid Highlight}}
 @media(max-width:760px){.prefs{grid-template-columns:minmax(0,1fr)}}
+/* release notes */
+.notes{display:grid;gap:26px}.notes h3{display:flex;align-items:center;gap:10px}.notes h3 span{font:600 13px/1 Figtree,sans-serif;padding:5px 10px;border-radius:12px;background:var(--lift)}.notes h3+.mute{margin-top:4px}.notes ul{list-style:disc;padding-inline-start:20px;margin-top:10px;display:grid;gap:6px}.notes section>p:not(.mute){margin-top:10px}
 /* backlog */
 .soon{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0 44px}
 .soon li{position:relative;display:grid;grid-template-columns:120px minmax(0,1fr);gap:18px;padding:16px;border-radius:14px;background:var(--panel)}
