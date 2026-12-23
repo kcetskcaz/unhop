@@ -10,7 +10,7 @@ const dur = m => m < 60 ? m + ' min' : Math.floor(m / 60) + 'h' + (m % 60 ? ' ' 
 const hrs = m => { const h = Math.max(1, Math.round(m / 60)); return h + (h === 1 ? ' hour' : ' hours'); };
 const days = n => n + (n === 1 ? ' day' : ' days');
 
-let S, games = [], every = [], byId = new Map(), info = {}, view = 'now', filter = 'all', only = { cozy: false, inst: false, replay: false, begun: false }, weeks = 12, sort = 'recent', q = '', month = 0, tt, shown = 120;
+let S, games = [], every = [], byId = new Map(), info = {}, view = 'now', filter = 'picks', only = { cozy: false, inst: false, replay: false, begun: false }, weeks = 12, sort = 'recent', q = '', month = 0, tt, shown = 120;
 
 /* ---- data ---- */
 const G = id => byId.get(id) || { id, t: 'Game no longer in Steam', min: 0, last: 0 };
@@ -390,8 +390,8 @@ const V = {
   },
   journal: () => journalPage(),
   library() {
-    const F = [['all', 'All'], ['playing', 'Playing'], ['queue', 'Backlog'], ['finished', 'Finished'], ['hidden', 'Hidden']];
-    return `<div class="wrap"><div class="head"><h1>Library</h1><div class="row"><input class="find" id="find" type="search" placeholder="Search your games" aria-label="Search your games" value="${esc(q)}"><select id="sort" aria-label="Sort by" style="width:auto" ${['finished', 'queue'].includes(filter) ? 'hidden' : ''}>${[['recent', 'Last played'], ['name', 'Name'], ['most', 'Most played']].map(([k, n]) => `<option value="${k}" ${sort === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>${tip('library')}<div class="sift"><div class="chips">${F.map(([k, n]) => `<button data-a="filter" data-id="${k}" aria-pressed="${filter === k}">${n}</button>`).join('')}</div><div class="only" role="group" aria-label="Show only">${[...(filter === 'finished' ? [['replay', 'To replay']] : filter === 'all' ? [['begun', 'Started']] : []), ['cozy', 'Cozy'], ['inst', 'Installed']].map(([k, n]) => `<button data-a="only" data-id="${k}" aria-pressed="${only[k]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l5 5 9-11"/></svg>${n}</button>`).join('')}</div></div>${filterNote()}<div id="shelf">${shelf()}</div></div>`;
+    const F = [['picks', 'My Picks'], ['finished', 'Finished'], ['all', 'All'], ['hidden', 'Hidden']];
+    return `<div class="wrap"><div class="head"><h1>Library</h1><div class="row"><input class="find" id="find" type="search" placeholder="Search your games" aria-label="Search your games" value="${esc(q)}"><select id="sort" aria-label="Sort by" style="width:auto" ${['finished', 'picks'].includes(filter) ? 'hidden' : ''}>${[['recent', 'Last played'], ['name', 'Name'], ['most', 'Most played']].map(([k, n]) => `<option value="${k}" ${sort === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>${filter === 'all' ? tip('library') : ''}<div class="sift"><div class="chips">${F.map(([k, n]) => `<button data-a="filter" data-id="${k}" aria-pressed="${filter === k}">${n}</button>`).join('')}</div><div class="only" role="group" aria-label="Show only">${[...(filter === 'finished' ? [['replay', 'To replay']] : filter === 'all' ? [['begun', 'Started']] : []), ['cozy', 'Cozy'], ['inst', 'Installed']].map(([k, n]) => `<button data-a="only" data-id="${k}" aria-pressed="${only[k]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l5 5 9-11"/></svg>${n}</button>`).join('')}</div></div>${filterNote()}<div id="shelf">${shelf()}</div></div>`;
   },
   releases() {
     const f = finish();
@@ -406,14 +406,15 @@ const ORDER = { recent: (a, b) => b.last - a.last || a.t.localeCompare(b.t), nam
 // All starts with your main game, cozy game and up next, in that order; the chosen sort covers the rest.
 const rank = g => { const s = slotOf(g.id), i = S.queue.indexOf(g.id); return s === 'main' ? 0 : s === 'cozy' ? 1 : i >= 0 && i < 3 ? 2 + i : 99; };
 function shelf() {
-  // All leaves out games marked not for me, unless you search for one.
-  const L = games.filter(g => (filter === 'all' ? !['done', 'aside'].includes(status(g)) || q.trim() ? !only.begun || begun(g) : false : filter === 'hidden' ? ['done', 'aside'].includes(status(g)) : (filter === 'finished' ? fins(g.id).length && (!only.replay || M(g.id).replay) : status(g) === filter)) && (!only.cozy || cozy(g)) && (!only.inst || g.inst) && g.t.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => (filter === 'all' && !only.begun ? rank(a) - rank(b) : 0) || ORDER[sort](a, b));
+  if (filter === 'picks' && !q.trim()) return picksPage();
+  // All leaves out games marked not for me, unless you search for one. Searching from My Picks looks through everything too.
+  const all = ['all', 'picks'].includes(filter), some = filter === 'all' && only.begun;
+  const L = games.filter(g => (all ? !['done', 'aside'].includes(status(g)) || q.trim() ? !some || begun(g) : false : filter === 'hidden' ? ['done', 'aside'].includes(status(g)) : fins(g.id).length && (!only.replay || M(g.id).replay)) && (!only.cozy || cozy(g)) && (!only.inst || g.inst) && g.t.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => (all && !some ? rank(a) - rank(b) : 0) || ORDER[sort](a, b));
   if (filter === 'finished' && L.length) return finishedShelf(L);
-  if (filter === 'queue' && S.queue.length) return backlogList(L);
   if (filter === 'hidden' && L.length) return hiddenShelf(L);
-  const N = filter === 'all' && only.begun ? L.filter(near).sort((a, b) => prog(a.id).left - prog(b.id).left) : [], rest = N.length ? L.filter(g => !N.includes(g)) : L;
+  const N = some ? L.filter(near).sort((a, b) => prog(a.id).left - prog(b.id).left) : [], rest = N.length ? L.filter(g => !N.includes(g)) : L;
   const top = N.length ? `<h2>Close to finishing</h2><p class="mute" style="margin:6px 0 18px">You’re at least 60% of the way through these.</p><div class="shelf">${N.map(g => card(g, `<span>${leftOf(g.id)}</span>${share(g.id) === null ? '' : `<span>${share(g.id)}%</span>`}`)).join('')}</div>${rest.length ? '<h2 style="margin:44px 0 18px">Other games you’ve started</h2>' : ''}` : '';
-  return L.length ? `${top}<div class="shelf">${rest.slice(0, shown).map(g => card(g)).join('')}</div>${rest.length > shown ? `<div class="row" style="justify-content:center;margin-top:32px"><button class="btn" data-a="more">Show ${Math.min(120, rest.length - shown)} more</button></div>` : ''}` : `<p class="mute">No games here. ${q ? 'Try a different search.' : only.cozy || only.inst || (filter === 'all' && only.begun) ? 'Turn off a filter to see more.' : filter === 'queue' ? 'Add the games you want to play after your main one, in the order you want to play them.' : 'Open a game to add it to up next or mark it finished.'}</p>`;
+  return L.length ? `${top}<div class="shelf">${rest.slice(0, shown).map(g => card(g)).join('')}</div>${rest.length > shown ? `<div class="row" style="justify-content:center;margin-top:32px"><button class="btn" data-a="more">Show ${Math.min(120, rest.length - shown)} more</button></div>` : ''}` : `<p class="mute">No games here. ${q ? 'Try a different search.' : only.cozy || only.inst || some ? 'Turn off a filter to see more.' : 'Open a game to add it to up next or mark it finished.'}</p>`;
 }
 
 /* ---- drawing ---- */
@@ -580,7 +581,7 @@ const A = {
   addnext() { from4 = 'new'; ask(`<div class="sheet"><h2 id="dt">Add to your backlog</h2><input id="nextq" type="search" maxlength="90" placeholder="Search your games, or type any title" aria-label="Search your games, or type any title"><div class="chips" id="nextf">${Object.entries(LISTS).map(([k, [n]]) => `<button type="button" data-a="nextf" data-id="${k}" aria-pressed="${k === from4}">${n}</button>`).join('')}</div><ul class="rel list" id="nexts">${hits()}</ul><div class="row">${cancel}</div></div>`); $('#nextq')?.focus(); },
   addown() { const t = $('#nextq').value.trim(); if (t) change(t + ' added to your backlog', () => { const id = Math.min(0, ...(S.own || []).map(o => o.id)) - 1; S.own = [...(S.own || []), { id, t }]; S.queue.push(id); }); },
   delown(id) { id = num(id); change('Game deleted', () => { S.own = S.own.filter(o => o.id !== id); S.queue = S.queue.filter(x => x !== id); delete S.meta[id]; }); },
-  unqueue(id) { change('Removed from your backlog', () => { S.queue = S.queue.filter(x => x !== num(id)); }); },
+  unqueue(id) { glide(() => change('Removed from your backlog', () => { S.queue = S.queue.filter(x => x !== num(id)); })); },
   mark(id, e) { const k = e.dataset.k; id = num(id); const t = G(id).t; change(k === 'finished' ? t + ' marked finished' : k ? t + ' marked as not for you' : t + ' is no longer marked', () => { if (k === 'finished') return finished(id); const s = slotOf(id); if (k && s) S[s] = 0; meta(id, { st: k, replay: false, ...(!k && M(id).st === 'finished' ? { fin: fins(id).slice(0, -1) } : {}) }); if (k) S.queue = S.queue.filter(x => x !== num(id)); }); },
   oneoff() { change('Marked as a one-off', () => { S.nudge = 0; }); },
   async week() { const w = showWeek(); if (dueWeek() === w && S.weekSeen !== w) await change('', () => { S.weekSeen = w; }); ask(recapHtml(w)); },
@@ -604,9 +605,9 @@ const A = {
   upcheck: () => unhop.updateCheck(), upnow: () => unhop.updateNow(), upnotes: () => unhop.updateNotes(),
   async relnotes() {
     const box = h => ask(`<div class="sheet"><h2 id="dt">Release notes</h2>${h}<div class="row"><button class="btn" data-a="settings">Back</button><button class="btn text" data-a="upnotes">Open on GitHub</button></div></div>`); box('<p class="mute" id="rn" role="status">Getting the release notes…</p>');
-    const L = await unhop.releaseNotes(), p = $('#rn'); if (!p) return; // closed while it was loading
-    if (!L?.length) { p.textContent = L ? 'There are no versions on GitHub yet.' : 'Couldn’t get the release notes. Check your internet connection and try again.'; return; }
-    p.outerHTML = `<div class="notes" id="rn">${L.map(r => `<section><h3>Version ${esc(r.version)}${r.version === info.version ? '<span>Installed</span>' : ''}</h3>${r.at ? `<p class="mute">${fmt(new Date(r.at), { month: 'long', day: 'numeric', year: 'numeric' })}</p>` : ''}${r.lines.map(l => l.item ? `<li>${esc(l.t)}</li>` : `<p>${esc(l.t)}</p>`).join('').replace(/(?:<li>.*?<\/li>)+/gs, '<ul>$&</ul>')}</section>`).join('')}</div>`;
+    const r = await unhop.releaseNotes(), p = $('#rn'); if (!p) return; // closed while it was loading
+    if (!r || r.failed) { p.textContent = r ? 'Couldn’t get the release notes. Check your internet connection and try again.' : 'There are no versions on GitHub yet.'; return; }
+    p.outerHTML = `<div class="notes" id="rn"><h3>Version ${esc(r.version)}${r.version === info.version ? '<span>Installed</span>' : ''}</h3>${r.at ? `<p class="mute">${fmt(new Date(r.at), { month: 'long', day: 'numeric', year: 'numeric' })}</p>` : ''}${r.lines.map(l => l.item ? `<li>${esc(l.t)}</li>` : `<p>${esc(l.t)}</p>`).join('').replace(/(?:<li>.*?<\/li>)+/gs, '<ul>$&</ul>')}</div>`;
   },
   async sync() { $('.sync').classList.add('busy'); $('#synced').textContent = 'Syncing…'; await new Promise(r => setTimeout(r, 300)); take(await unhop.sync()); $('.sync').classList.remove('busy'); draw(); if (!info.problem) toast(`Found ${inSteam()} games`); },
   // Everything saves as you change it, so there's no Done button. The groups sit in two columns when there's room.

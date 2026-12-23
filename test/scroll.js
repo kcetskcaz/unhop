@@ -13,7 +13,7 @@ app.whenReady().then(async () => {
     const at = () => js('return [scrollY,Math.round(q(".bar").getBoundingClientRect().top)]'), hit = () => js('const b=q(".tabs a").getBoundingClientRect();return !!document.elementFromPoint(b.x+b.width/2,b.y+b.height/2).closest(".tabs")');
     await js(`const g=[...games].filter(g=>g.hero).sort((a,b)=>b.last-a.last);await change('',()=>{setSlot(g[0].id,'main');setSlot(g[1].id,'cozy')});await w(200);scrollTo(0,350);await w(200)`);
     let p = await at(); check('bar stays on top while Now scrolls', p[0] === 350 && p[1] === 0 && await hit()); await shot('now');
-    await js(`q('.tabs a[href="#library"]').click();await w(400)`); p = await at(); check('a tab you haven’t scrolled opens at the top', p[0] === 0);
+    await js(`filter='all';q('.tabs a[href="#library"]').click();await w(400)`); p = await at(); check('a tab you haven’t scrolled opens at the top', p[0] === 0);
     await js(`scrollTo(0,1500);await w(200)`); p = await at(); check('bar stays on top while Library scrolls', p[0] === 1500 && p[1] === 0 && await hit()); await shot('library');
     await js(`q('.tabs a[href="#now"]').click();await w(400)`); check('Now is where you left it', (await at())[0] === 350);
     await js(`q('.tabs a[href="#library"]').click();await w(400)`); check('so is Library', (await at())[0] === 1500);

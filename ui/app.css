@@ -334,22 +334,25 @@ dialog:has(.prefs){width:min(940px,calc(100vw - 24px))}
 @media(forced-colors:active){.seg label:has(:checked){outline:2px solid Highlight}}
 @media(max-width:760px){.prefs{grid-template-columns:minmax(0,1fr)}}
 /* release notes */
-.notes{display:grid;gap:26px}.notes h3{display:flex;align-items:center;gap:10px}.notes h3 span{font:600 13px/1 Figtree,sans-serif;padding:5px 10px;border-radius:12px;background:var(--lift)}.notes h3+.mute{margin-top:4px}.notes ul{list-style:disc;padding-inline-start:20px;margin-top:10px;display:grid;gap:6px}.notes section>p:not(.mute){margin-top:10px}
-/* backlog */
-.soon{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0 44px}
-.soon li{position:relative;display:grid;grid-template-columns:120px minmax(0,1fr);gap:18px;padding:16px;border-radius:14px;background:var(--panel)}
-.soon .pic{width:100%;padding:0;border-radius:10px}.soon li>div{display:flex;flex-direction:column}.soon h3{margin-bottom:8px}.soon .mv{margin-top:auto;padding-top:12px}.soon .mv .icon{background:var(--lift)}
-.mv{display:flex;flex-wrap:wrap;gap:6px}
-/* dragging: a line shows where the game will land */
-[data-drag]{cursor:grab}[data-drag] img{-webkit-user-drag:none}[data-drag].held{opacity:.45}.later>li{position:relative}
-[data-drag].before::after,[data-drag].after::after{content:"";position:absolute;z-index:2;border-radius:2px;background:var(--main-mark);inset:-2px 0 auto;height:4px}[data-drag].after::after{inset:auto 0 -2px}
-@media(min-width:1001px){.soon [data-drag].before::after{inset:0 auto 0 -9px;width:4px;height:auto}.soon [data-drag].after::after{inset:0 -9px 0 auto;width:4px;height:auto}}.icon:disabled{opacity:.35;cursor:default}
-.later>li{display:grid;grid-template-columns:28px 48px minmax(0,1fr) auto auto;gap:16px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.later>li>b{font:600 19px var(--display);color:var(--soft);text-align:end}.later .pic{width:48px;padding:0}.later h3{font:600 17px/1.25 Figtree,sans-serif}
+.notes h3{display:flex;align-items:center;gap:10px}.notes h3 span{font:600 13px/1 Figtree,sans-serif;padding:5px 10px;border-radius:12px;background:var(--lift)}.notes h3+.mute{margin-top:4px}.notes ul{list-style:disc;padding-inline-start:20px;margin-top:10px;display:grid;gap:6px}.notes>p:not(.mute){margin-top:10px}
+/* My Picks: your two games stay put on the left while the backlog scrolls */
+.mine{display:grid;grid-template-columns:300px minmax(0,1fr);gap:56px;align-items:start}.mine.alone{grid-template-columns:minmax(0,1fr)}
+.mine aside{position:sticky;top:88px;display:grid;gap:14px}.minehead{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:58px;margin-bottom:14px}.mine aside .minehead{margin-bottom:0}.minehead h2+p{margin-top:4px}
+.pick2{display:grid;grid-template-columns:104px minmax(0,1fr);gap:16px;align-items:center;text-align:start;padding:14px;border-radius:14px;background:var(--panel);transition:background .18s}.pick2 .pic{display:block;border-radius:8px;transition:transform .18s}.pick2>span:last-child{display:grid;gap:6px;justify-items:start}.pick2 strong{font:600 19px/1.2 var(--display);margin-top:4px}.pick2 .meter{width:100%;margin-top:2px}
+.pick2 .tag{font:600 13px/1 Figtree,sans-serif;padding:6px 11px;border-radius:14px;color:var(--on);background:var(--main)}.pick2 .tag.cozy{background:var(--cozy)}.pick2.none{grid-template-columns:minmax(0,1fr);justify-items:start;gap:10px}.pick2 .alt{display:none}
+.later{position:relative}.later>li{position:relative;display:grid;grid-template-columns:28px auto minmax(0,1fr) auto;gap:16px;align-items:center;margin:0 -12px;padding:10px 12px;border-top:1px solid var(--line);cursor:grab;transition:background .18s,border-color .18s}
+.later>li>b{font:600 19px var(--display);color:var(--soft);text-align:end}.later .pic{width:48px;padding:0;transform-origin:0 50%;transition:translate .18s}.later h3{font:600 17px/1.25 Figtree,sans-serif}.later img{-webkit-user-drag:none}
+.later .nx .pic{width:76px;border-radius:8px}.later .nx h3{font:600 20px/1.2 var(--display);margin-bottom:4px}.mv{display:flex;gap:6px;align-items:center}.mv .btn.text{margin-inline-start:6px}.later .mv .icon{transition:background .18s}
+/* hovering, like the journal: a lighter panel, and the cover lifts. Not while a game is being dragged. */
+.pick2:not(.none):hover{background:var(--lift)}.pick2:hover .pic{transform:translateY(-4px)}
+.later:not(.moving)>li:hover{background:var(--panel);border-color:transparent;border-radius:14px}.later:not(.moving)>li:hover+li{border-color:transparent}.later:not(.moving)>li:hover .pic{translate:0 -4px}.later:not(.moving)>li:hover .icon{background:var(--lift)}
+.later>.held{opacity:.35;background:var(--panel);border-radius:14px}
+.icon:disabled{opacity:.35;cursor:default}
 .groups>li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}.groups h3{font:600 17px/1.3 Figtree,sans-serif}
 .nextup{display:grid;grid-template-columns:120px minmax(0,1fr);gap:20px;align-items:center;padding:16px;border-radius:14px;background:var(--panel)}.nextup .row{margin-top:16px}
 .ticks label{display:grid;grid-template-columns:24px 40px minmax(0,1fr);gap:14px;align-items:center;padding:8px 0;font-weight:600;border-top:1px solid var(--line)}.ticks input{width:22px;height:22px;min-height:0;accent-color:var(--main-mark)}.ticks small{display:block}
-@media(max-width:1000px){.soon{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:680px){.later>li{grid-template-columns:22px 44px minmax(0,1fr) auto}.later .btn.text{display:none}}
+@media(max-width:1000px){.mine{grid-template-columns:minmax(0,1fr);gap:36px}.mine aside{position:static;grid-template-columns:repeat(2,minmax(0,1fr))}.mine aside .minehead{grid-column:1/-1}}
+@media(max-width:680px){.mine aside{grid-template-columns:minmax(0,1fr)}.later>li{grid-template-columns:22px auto minmax(0,1fr)}.mv{grid-column:3}}
 .later .alt,.ticks .alt{display:none}
 .picknext{gap:16px;padding-block:20px}.picknext .rel li{grid-template-columns:44px minmax(0,1fr) auto;padding:9px 0}.picknext .nextup{grid-template-columns:96px minmax(0,1fr);padding:14px}.picknext h2{padding-inline-end:46px}.picknext p .to{padding:0;text-decoration:underline}
 /* the rarely used parts of a game's popup */
