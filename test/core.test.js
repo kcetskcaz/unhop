@@ -1,7 +1,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const week = require('../ui/week'), backups = require('../lib/backup'), milestones = require('../lib/milestones'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { fresh, tick, reconcile, importHistory, addDemos } = require('../lib/sessions'), { refresh } = require('../lib/store');
-const { parseVdf, dig, parseHistory, parseLog, isSoftware } = require('../lib/steam');
+const { parseVdf, parseAppInfo, readInfo, dig, parseHistory, parseLog, isSoftware } = require('../lib/steam');
 const MIN = 6e4, yes = () => true;
 const run = (S, id, mins, t = 1e12) => { let ev = []; for (let i = 0; i <= mins * 12; i++) ev.push(tick(S, id, t + i * 5000, yes)); const end = t + mins * MIN + 5000; ev.push(tick(S, 0, end, yes)); return { ev, end }; };
 
@@ -40,6 +40,26 @@ test('a new game with old playtime is not treated as a new session', () => {
 });
 test('vdf text with escapes and nesting', () => {
   const o = parseVdf('"A"\n{\n\t"path"\t"C:\\\\Games \\"x\\""\n\t"b" { "1" "2" }\n}'); assert.equal(dig(o, 'a', 'PATH'), 'C:\\Games "x"'); assert.equal(dig(o, 'a', 'b', '1'), '2');
+});
+/* Made-up appinfo files, in Steam's old layout (one file) and new layout (many) */
+const u32 = (...n) => { const b = Buffer.alloc(4 * n.length); n.forEach((x, i) => b.writeUInt32LE(x, 4 * i)); return b; }, z = s => Buffer.from(s + '\0');
+const NAMES = ['appinfo', 'appid', 'common', 'name', 'type', 'store_tags', '0'];
+const entry = (key, id, name) => Buffer.concat([[0], key(0), [2], key(1), u32(id), [0], key(2), [1], key(3), z(name), [1], key(4), z('Game'), [0], key(5), [2], key(6), u32(122), [8, 8, 8, 8]].map(x => Buffer.from(x)));
+const newInfo = (...apps) => { const names = Buffer.concat(NAMES.map(z)), data = Buffer.concat(apps.map(a => Buffer.concat([Buffer.alloc(20, 7), entry(i => u32(i), ...a)]))), index = Buffer.alloc(apps.length * 80 + 8); return Buffer.concat([u32(0x0756442a, 1, 0, 256, apps.length, index.length, NAMES.length, names.length, data.length, 0, 0), index, names, data]); };
+const oldInfo = (...apps) => Buffer.concat([u32(0x07564428, 1), ...apps.map(a => { const e = entry(i => z(NAMES[i]), ...a); return Buffer.concat([u32(a[0], 60 + e.length), Buffer.alloc(60), e]); }), u32(0)]);
+test('Steam’s app list reads the same in the old and new layouts', () => {
+  const want = [[10, { name: 'One', type: 'game', tags: [122] }], [266, { name: 'Twö', type: 'game', tags: [122] }]], apps = [[10, 'One'], [266, 'Twö']];
+  assert.deepEqual([...parseAppInfo(oldInfo(...apps))], want); assert.deepEqual([...parseAppInfo(newInfo(...apps))], want); assert.equal(parseAppInfo(newInfo()).size, 0);
+  assert.throws(() => parseAppInfo(newInfo(...apps).subarray(0, -5)), /Incomplete/); assert.throws(() => parseAppInfo(u32(0x0756442b, 1)), /Unknown appinfo format/);
+});
+test('the app list is found in either place, and a half-written file keeps its last good read', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unhop-info-')), at = (...p) => path.join(dir, 'appcache', ...p), put = (f, b, s) => { fs.writeFileSync(f, b); fs.utimesSync(f, s, s); }, ids = () => [...readInfo(dir).keys()].sort((a, b) => a - b); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.mkdirSync(at('appinfo'), { recursive: true }); assert.throws(ids, /ENOENT/);
+  put(at('appinfo.vdf'), oldInfo([1, 'Old']), 1000); assert.deepEqual(ids(), [1]);
+  put(at('appinfo', 'appinfo_0a.vdf'), newInfo([10, 'A']), 2000); put(at('appinfo', 'appinfo_ff.vdf'), newInfo([255, 'B'], [511, 'C']), 2000); put(at('appinfo', 'notes.txt'), 'x', 2000); assert.deepEqual(ids(), [10, 255, 511]);
+  put(at('appinfo.vdf'), '', 9000); assert.deepEqual(ids(), [10, 255, 511]); fs.rmSync(at('appinfo.vdf')); assert.deepEqual(ids(), [10, 255, 511]);
+  put(at('appinfo', 'appinfo_0a.vdf'), newInfo([10, 'A'], [266, 'D']).subarray(0, -5), 3000); assert.deepEqual(ids(), [10, 255, 511]);
+  put(at('appinfo', 'appinfo_0a.vdf'), newInfo([10, 'A'], [266, 'D']), 3000); assert.deepEqual(ids(), [10, 255, 266, 511]);
 });
 
 const T = (h, m) => +new Date(2026, 11, 19, h, m);
