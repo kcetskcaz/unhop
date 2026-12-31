@@ -57,7 +57,7 @@ test('the app list is found in either place, and a half-written file keeps its l
   fs.mkdirSync(at('appinfo'), { recursive: true }); assert.throws(ids, /ENOENT/);
   put(at('appinfo.vdf'), oldInfo([1, 'Old']), 1000); assert.deepEqual(ids(), [1]);
   put(at('appinfo', 'appinfo_0a.vdf'), newInfo([10, 'A']), 2000); put(at('appinfo', 'appinfo_ff.vdf'), newInfo([255, 'B'], [511, 'C']), 2000); put(at('appinfo', 'notes.txt'), 'x', 2000); assert.deepEqual(ids(), [10, 255, 511]);
-  fs.rmSync(at('appinfo.vdf')); assert.deepEqual(ids(), [10, 255, 511]);
+  put(at('appinfo.vdf'), '', 9000); assert.deepEqual(ids(), [10, 255, 511]); fs.rmSync(at('appinfo.vdf')); assert.deepEqual(ids(), [10, 255, 511]);
   put(at('appinfo', 'appinfo_0a.vdf'), newInfo([10, 'A'], [266, 'D']).subarray(0, -5), 3000); assert.deepEqual(ids(), [10, 255, 511]);
   put(at('appinfo', 'appinfo_0a.vdf'), newInfo([10, 'A'], [266, 'D']), 3000); assert.deepEqual(ids(), [10, 255, 266, 511]);
 });
